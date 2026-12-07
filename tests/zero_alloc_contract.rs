@@ -23,14 +23,20 @@ static DEALLOC_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 struct CountingAlloc;
 
+// SAFETY: `CountingAlloc` 仅做原子计数并直接委托给标准库 `System` 全局分配器，
+// 完全满足 `GlobalAlloc` 的对齐、非重叠与指针生命周期不变量。
 unsafe impl GlobalAlloc for CountingAlloc {
+    // SAFETY: 遵循 `GlobalAlloc::alloc` 契约，原样转发调用方保证有效的 `layout`。
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         ALLOC_COUNTER.fetch_add(1, Ordering::SeqCst);
+        // SAFETY: `layout` 满足 `GlobalAlloc::alloc` 前置条件，直接委托给 `System::alloc`。
         unsafe { System.alloc(layout) }
     }
 
+    // SAFETY: 遵循 `GlobalAlloc::dealloc` 契约，原样转发由本分配器分配的 `(ptr, layout)`。
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         DEALLOC_COUNTER.fetch_add(1, Ordering::SeqCst);
+        // SAFETY: `ptr` 与 `layout` 由对应的 `System::alloc` 返回，直接委托给 `System::dealloc`。
         unsafe { System.dealloc(ptr, layout) }
     }
 }
