@@ -49,6 +49,48 @@ impl CivilDate {
     }
 }
 
+impl core::fmt::Display for CivilDate {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+}
+
+impl core::str::FromStr for CivilDate {
+    type Err = TemporalError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let [y0, y1, y2, y3, b'-', m0, m1, b'-', d0, d1] = s.as_bytes() else {
+            return Err(TemporalError::InvalidDate);
+        };
+        let year = parse_ascii_u16([*y0, *y1, *y2, *y3])?;
+        let month = parse_ascii_u8([*m0, *m1])?;
+        let day = parse_ascii_u8([*d0, *d1])?;
+        Self::try_new(year, month, day)
+    }
+}
+
+fn parse_ascii_u16(digits: [u8; 4]) -> Result<u16, TemporalError> {
+    let mut acc: u16 = 0;
+    for b in digits {
+        if !b.is_ascii_digit() {
+            return Err(TemporalError::InvalidDate);
+        }
+        acc = acc * 10 + u16::from(b - b'0');
+    }
+    Ok(acc)
+}
+
+fn parse_ascii_u8(digits: [u8; 2]) -> Result<u8, TemporalError> {
+    let mut acc: u8 = 0;
+    for b in digits {
+        if !b.is_ascii_digit() {
+            return Err(TemporalError::InvalidDate);
+        }
+        acc = acc * 10 + (b - b'0');
+    }
+    Ok(acc)
+}
+
 /// 绝对时刻上的有限半开范围。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AbsoluteTimeRange {

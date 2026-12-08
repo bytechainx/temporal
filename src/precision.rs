@@ -1,4 +1,4 @@
-use crate::PrecisionError;
+use crate::{PrecisionError, TemporalError, UnixTimeNs};
 
 /// 时间存储单位的分辨率，不表示采样准确度。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -111,4 +111,22 @@ pub fn require_lossless_unix_ns(
     } else {
         Err(PrecisionError::LosslessRequired)
     }
+}
+
+/// 对强类型 [`UnixTimeNs`] 按明确损失策略执行精度量化并返回对齐后的 [`UnixTimeNs`]。
+pub fn quantize_time(
+    ts: UnixTimeNs,
+    precision: TimePrecision,
+    policy: PrecisionLossPolicy,
+) -> Result<UnixTimeNs, TemporalError> {
+    let quantized = quantize_unix_ns(ts.as_unix_nanos(), precision, policy)?;
+    Ok(UnixTimeNs::from_unix_nanos(quantized))
+}
+
+/// 要求强类型 [`UnixTimeNs`] 已按目标精度无损对齐，否则返回精度损失错误。
+pub fn require_lossless_time(
+    ts: UnixTimeNs,
+    precision: TimePrecision,
+) -> Result<UnixTimeNs, TemporalError> {
+    quantize_time(ts, precision, PrecisionLossPolicy::Reject)
 }

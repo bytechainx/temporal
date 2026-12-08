@@ -97,8 +97,9 @@ pub use pit::selection::{
 };
 pub use pit::visibility::{DecisionReason, VisibilityDecision, evaluate_visibility};
 pub use precision::{
-    PrecisionLossPolicy, TimePrecision, TimeStorageCapabilities, quantize_unix_ns,
-    require_lossless_unix_ns, stored_to_unix_ns, unix_ns_to_stored, verify_projection,
+    PrecisionLossPolicy, TimePrecision, TimeStorageCapabilities, quantize_time, quantize_unix_ns,
+    require_lossless_time, require_lossless_unix_ns, stored_to_unix_ns, unix_ns_to_stored,
+    verify_projection,
 };
 pub use revision::{
     DigestRef, FactKeyRef, FactVersionIdRef, FactVersionParts, FactVersionRef, PayloadRef,

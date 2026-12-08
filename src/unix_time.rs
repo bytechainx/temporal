@@ -25,6 +25,38 @@ impl UnixTimeNs {
         self.0
     }
 
+    /// 仅当纳秒值恰好为整毫秒时导出 POSIX epoch 毫秒，否则返回 `None`。
+    pub const fn to_unix_millis_exact(self) -> Option<i64> {
+        if self.0 % 1_000_000 == 0 {
+            Some(self.0 / 1_000_000)
+        } else {
+            None
+        }
+    }
+
+    /// 仅当纳秒值恰好为整微秒时导出 POSIX epoch 微秒，否则返回 `None`。
+    pub const fn to_unix_micros_exact(self) -> Option<i64> {
+        if self.0 % 1_000 == 0 {
+            Some(self.0 / 1_000)
+        } else {
+            None
+        }
+    }
+
+    /// 仅当纳秒值恰好为整秒时导出 POSIX epoch 秒，否则返回 `None`。
+    pub const fn to_unix_seconds_exact(self) -> Option<i64> {
+        if self.0 % 1_000_000_000 == 0 {
+            Some(self.0 / 1_000_000_000)
+        } else {
+            None
+        }
+    }
+
+    /// 向负无穷取整导出 POSIX epoch 毫秒（使用 `div_euclid` 保证负 epoch 数学一致）。
+    pub const fn to_unix_millis_floor(self) -> i64 {
+        self.0.div_euclid(1_000_000)
+    }
+
     /// 由 POSIX epoch 微秒构造，拒绝溢出。
     pub fn try_from_unix_micros(micros: i64) -> Result<Self, TimeError> {
         micros

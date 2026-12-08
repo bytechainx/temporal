@@ -97,6 +97,9 @@ pub enum TemporalError {
     /// 时间元数据不一致。
     #[error("时间元数据不一致")]
     MetadataMismatch,
+    /// 精度换算或精度损失错误。
+    #[error(transparent)]
+    Precision(#[from] PrecisionError),
 }
 
 impl TemporalError {
@@ -110,6 +113,7 @@ impl TemporalError {
             Self::InvalidInterval => "TEMP_INTERVAL_INVALID",
             Self::ProfileMismatch => "TEMP_PROFILE_MISMATCH",
             Self::MetadataMismatch => "TEMP_METADATA_MISMATCH",
+            Self::Precision(error) => error.code(),
         }
     }
 }
