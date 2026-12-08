@@ -1,5 +1,11 @@
 # 变更记录
 
+## [Unreleased]
+
+### 新增
+
+- `tests/golden_type_vectors.rs` 与 `tests/fixtures/type-vectors.json`：零新增依赖的纯 `std` SHA-256 校验绑定 Feature 040 权威黄金向量（覆盖 `unix_ns`、`millis_to_ns`、`seconds_to_ns`、`micros_to_ns`、`pg_timestamp_lossless`、`civil_date`、`time_state`、`pit_state_5` 共 59 条时序用例）。
+
 ## [0.1.1] - 2026-11-18
 
 `v0.1.0` 之后合入 `main` 的变更（截至 `1186bdc` 与文档同步 MR !2）：
