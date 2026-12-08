@@ -1,5 +1,5 @@
 //! P1-B / 22.6：事实身份与不可变修订的 10 个场景。
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use temporal::{
     AsOfContext, AsOfContextParts, CandidateCoverageRef, CoverageState, DatasetSnapshotRef,
@@ -144,7 +144,7 @@ fn make(
     .unwrap()
 }
 
-fn reproof(base: FactVersionRef<'static>, proof_id: &'static str) -> FactVersionRef<'static> {
+fn reproof(base: &FactVersionRef<'static>, proof_id: &'static str) -> FactVersionRef<'static> {
     let limits = limits();
     let bounds = base.source_evidence().unwrap().bounds();
     let proof = EvidenceProofRef::try_new(
@@ -181,7 +181,7 @@ fn reproof(base: FactVersionRef<'static>, proof_id: &'static str) -> FactVersion
 }
 
 fn with_order(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     order: RevisionOrderRef<'static>,
 ) -> FactVersionRef<'static> {
     FactVersionRef::try_new(
@@ -254,12 +254,12 @@ fn coverage<'a>(
     .unwrap()
 }
 
-fn selected_revision<'a>(outcome: FactOutcome<'a>) -> Option<&'a [u8]> {
+fn selected_revision<'a>(outcome: &FactOutcome<'a>) -> Option<&'a [u8]> {
     match outcome {
         FactOutcome::Selected { version, .. } | FactOutcome::Withdrawn { version, .. } => {
             Some(version.revision_id().as_bytes())
         }
-        _ => None,
+        FactOutcome::NoVisibleVersion { .. } => None,
     }
 }
 
@@ -297,7 +297,7 @@ fn tp_t051_same_version_same_content_is_idempotent() {
         context(20, OutputScope::SingleFact),
     )
     .unwrap();
-    assert_eq!(selected_revision(outcome), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&outcome), Some(b"v1".as_slice()));
     let all = select_facts_as_of(
         QueryInputRef {
             candidates: &candidates,
@@ -321,7 +321,7 @@ fn tp_t052_same_version_different_digest_conflicts() {
         &[],
     );
     let second = reproof(
-        make(
+        &make(
             b"fact-conflict",
             b"v1",
             b"digest-b",
@@ -394,7 +394,7 @@ fn tp_t053_same_content_different_receipts_is_not_a_new_revision() {
     )
     .unwrap();
     assert_eq!(all.outcomes.len(), 1);
-    assert_eq!(selected_revision(all.outcomes[0]), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&all.outcomes[0]), Some(b"v1".as_slice()));
 }
 
 #[test]
@@ -413,7 +413,7 @@ fn tp_t054_same_ids_across_facts_and_authorities_are_not_merged() {
     .unwrap();
     assert_eq!(all.outcomes.len(), 2);
     for outcome in all.outcomes {
-        assert_eq!(selected_revision(outcome), Some(b"v1".as_slice()));
+        assert_eq!(selected_revision(&outcome), Some(b"v1".as_slice()));
     }
     let foreign = make(b"fact-a", b"v1", b"digest-a", "authority2", 1, 10, &[]);
     let key = [foreign.identity().fact_key()];
@@ -460,7 +460,7 @@ fn tp_t056_late_arriving_older_revision_does_not_win() {
             context(40, OutputScope::SingleFact),
         )
         .unwrap();
-        assert_eq!(selected_revision(outcome), Some(b"v2".as_slice()));
+        assert_eq!(selected_revision(&outcome), Some(b"v2".as_slice()));
     }
 }
 
@@ -486,7 +486,7 @@ fn tp_t058_distinct_order_scopes_are_incomparable() {
     let first = make(b"fact-scope", b"v1", b"digest-a", "authority1", 2, 10, &[]);
     let second = make(b"fact-scope", b"v2", b"digest-b", "authority1", 1, 11, &[]);
     let second = with_order(
-        second,
+        &second,
         RevisionOrderRef::sequence("order2", 1, &limits()).unwrap(),
     );
     let key = [first.identity().fact_key()];
@@ -508,14 +508,14 @@ fn tp_t059_linear_chain_accepts_single_predecessor() {
     let v2 = make(b"fact-chain", b"v2", b"digest-b", "authority1", 2, 20, &[]);
     let digest = DigestRef::try_new("sha256-v1", b"chain", &limits()).unwrap();
     let root = with_order(
-        v1,
+        &v1,
         RevisionOrderRef::LinearSupersedes {
             predecessor: None,
             chain_digest: digest,
         },
     );
     let child = with_order(
-        v2,
+        &v2,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(v1.identity().revision_id()),
             chain_digest: digest,
@@ -529,7 +529,7 @@ fn tp_t059_linear_chain_accepts_single_predecessor() {
         chain_context(40),
     )
     .unwrap();
-    assert_eq!(selected_revision(outcome), Some(b"v2".as_slice()));
+    assert_eq!(selected_revision(&outcome), Some(b"v2".as_slice()));
     let self_reference = FactVersionRef::try_new(
         FactVersionParts {
             dataset_snapshot: v2.dataset_snapshot(),
@@ -564,21 +564,21 @@ fn tp_t060_branched_revisions_fail_closed() {
     let v3 = make(b"fact-branch", b"v3", b"digest-c", "authority1", 3, 30, &[]);
     let digest = DigestRef::try_new("sha256-v1", b"branch", &limits()).unwrap();
     let root = with_order(
-        v1,
+        &v1,
         RevisionOrderRef::LinearSupersedes {
             predecessor: None,
             chain_digest: digest,
         },
     );
     let left = with_order(
-        v2,
+        &v2,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(v1.identity().revision_id()),
             chain_digest: digest,
         },
     );
     let right = with_order(
-        v3,
+        &v3,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(v1.identity().revision_id()),
             chain_digest: digest,

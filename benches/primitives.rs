@@ -38,11 +38,14 @@ fn main() {
         },
         iterations,
     );
-    println!(
-        "候选={} 平台={}/{} 次数={} 构造={unit:?} 算术={arithmetic:?} 精度={precision:?}",
-        env!("CARGO_PKG_VERSION"),
-        std::env::consts::OS,
-        std::env::consts::ARCH,
-        iterations,
-    );
+    #[expect(clippy::print_stdout, reason = "基准测试需要向标准输出打印采样结果")]
+    {
+        println!(
+            "候选={} 平台={}/{} 次数={} 构造={unit:?} 算术={arithmetic:?} 精度={precision:?}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            iterations,
+        );
+    }
 }

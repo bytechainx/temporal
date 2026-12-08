@@ -4,8 +4,6 @@
 //! 本文件是独立的测试二进制：`#[global_allocator]` 计数必须独占进程，
 //! 放在 `acceptance_align.rs` 里会与并行测试线程互相污染计数窗口。
 
-#![allow(clippy::unwrap_used)]
-
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -170,8 +168,11 @@ fn tp_t118_zero_alloc_basic_path_stack_only() {
                 nanos
             );
         }
-        Err(TimeError::SystemTimePrecisionLoss) => {}
-        Err(other) => unreachable!("unexpected SystemTime error: {other:?}"),
+        Err(other) => assert_eq!(
+            other,
+            TimeError::SystemTimePrecisionLoss,
+            "未预期的 SystemTime 错误: {other:?}"
+        ),
     }
     let (allocations, deallocations) = counters();
     assert_eq!(allocations, 0, "SystemTime 转换基础路径不得堆分配");

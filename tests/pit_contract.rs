@@ -1,4 +1,5 @@
-#![allow(clippy::unwrap_used)]
+//! PIT 历史可见性与选版核心合同测试。
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use temporal::{
     AsOfContext, AsOfContextParts, CandidateCoverageRef, CoverageState, CutPartitionRef,
@@ -82,7 +83,6 @@ fn version_bounds(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn version_bounds_at(
     key: &'static [u8],
     revision: &'static [u8],
@@ -226,7 +226,7 @@ fn system_context(at: i64, frontier: u64) -> AsOfContext<'static> {
 }
 
 fn system_version(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receiver_epoch: &'static str,
     receipt_at: i64,
 ) -> FactVersionRef<'static> {
@@ -235,7 +235,7 @@ fn system_version(
 
 /// 用调用方指定的资源上限构造系统证据版本。
 fn system_version_at(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receiver_epoch: &'static str,
     receipt_at: i64,
     limits: &ResourceLimits,
@@ -471,7 +471,7 @@ fn tp_t058_distinct_order_scopes_cannot_compare_ordinals() {
     let first = version(b"epoch-reset", b"v1", 2, 10, RevisionOperation::Upsert);
     let second = version(b"epoch-reset", b"v2", 1, 11, RevisionOperation::Upsert);
     let second = with_order(
-        second,
+        &second,
         RevisionOrderRef::sequence("epoch2", 1, &limits()).unwrap(),
         second.source_evidence(),
     );
@@ -538,7 +538,7 @@ fn tp_t089_ambiguous_fact_fails_the_entire_batch() {
 #[test]
 fn tp_t071_072_system_requires_receipt_scope_time_and_cut() {
     let base = version(b"event", b"v1", 1, 10, RevisionOperation::Upsert);
-    let valid = system_version(base, "rx1", 15);
+    let valid = system_version(&base, "rx1", 15);
     assert!(matches!(
         evaluate_visibility(valid, system_context(20, 1)).unwrap(),
         VisibilityDecision::Visible
@@ -547,12 +547,12 @@ fn tp_t071_072_system_requires_receipt_scope_time_and_cut() {
         evaluate_visibility(valid, system_context(20, 0)).unwrap(),
         VisibilityDecision::NotVisible(_)
     ));
-    let wrong_epoch = system_version(base, "rx2", 15);
+    let wrong_epoch = system_version(&base, "rx2", 15);
     assert!(matches!(
         evaluate_visibility(wrong_epoch, system_context(20, 1)).unwrap(),
         VisibilityDecision::Indeterminate(_)
     ));
-    let future_receipt = system_version(base, "rx1", 30);
+    let future_receipt = system_version(&base, "rx1", 30);
     assert!(matches!(
         evaluate_visibility(future_receipt, system_context(20, 1)).unwrap(),
         VisibilityDecision::Indeterminate(_)
@@ -560,7 +560,7 @@ fn tp_t071_072_system_requires_receipt_scope_time_and_cut() {
 }
 
 fn with_order(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     order: RevisionOrderRef<'static>,
     source_evidence: Option<SourceVisibilityEvidenceRef<'static>>,
 ) -> FactVersionRef<'static> {
@@ -586,7 +586,7 @@ fn with_order(
 }
 
 fn with_system_evidence(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receipts: &'static [ReceiptEvidenceRef<'static>],
     events: &'static [SystemVisibilityEvidenceRef<'static>],
     limits: &ResourceLimits,
@@ -614,7 +614,7 @@ fn with_system_evidence(
 #[test]
 fn 缺来源证据时明确未来声明仍不可见() {
     let base = version(b"future", b"v1", 1, 30, RevisionOperation::Upsert);
-    let missing = with_order(base, base.revision_order(), None);
+    let missing = with_order(&base, base.revision_order(), None);
     assert!(matches!(
         evaluate_visibility(
             missing,
@@ -631,7 +631,7 @@ fn 缺来源证据时明确未来声明仍不可见() {
 #[test]
 fn 可消费路径与未来路径并存时保留来源不确定性() {
     let base = version_bounds(b"mixed", b"v1", 1, 10, 10, 30, RevisionOperation::Upsert);
-    let first = system_version(base, "rx1", 15);
+    let first = system_version(&base, "rx1", 15);
     let original = first.system_evidence()[0];
     let future_bounds = TimeBounds::try_new(
         Some(time(30)),
@@ -657,7 +657,7 @@ fn 可消费路径与未来路径并存时保留来源不确定性() {
     )
     .unwrap();
     let events = Box::leak(Box::new([original, second]));
-    let mixed = with_system_evidence(base, first.receipts(), events, &limits()).unwrap();
+    let mixed = with_system_evidence(&base, first.receipts(), events, &limits()).unwrap();
     assert!(matches!(
         evaluate_visibility(mixed, system_context(20, 2)),
         Ok(VisibilityDecision::Indeterminate(_))
@@ -679,7 +679,7 @@ fn 可消费路径与未来路径并存时保留来源不确定性() {
     .unwrap();
     let bad_events = Box::leak(Box::new([original, conflicting]));
     assert!(matches!(
-        with_system_evidence(base, first.receipts(), bad_events, &limits()),
+        with_system_evidence(&base, first.receipts(), bad_events, &limits()),
         Err(PitError::EvidenceMismatch)
     ));
 }
@@ -687,7 +687,7 @@ fn 可消费路径与未来路径并存时保留来源不确定性() {
 #[test]
 fn 同版不同接收路径的证据选择与输入顺序无关() {
     let base = version(b"repeat", b"v1", 1, 10, RevisionOperation::Upsert);
-    let first = system_version(base, "rx1", 15);
+    let first = system_version(&base, "rx1", 15);
     let proof = first.system_evidence()[0].proof();
     let receipt_bounds = TimeBounds::try_new(
         Some(time(16)),
@@ -730,7 +730,7 @@ fn 同版不同接收路径的证据选择与输入顺序无关() {
         &limits(),
     )
     .unwrap()]));
-    let second = with_system_evidence(base, receipts, events, &limits()).unwrap();
+    let second = with_system_evidence(&base, receipts, events, &limits()).unwrap();
     let keys = [base.identity().fact_key()];
     let coverage = CandidateCoverageRef::try_new(
         "authority1",
@@ -779,12 +779,12 @@ fn 查询策略重新约束证据数量且行政诊断独立显式请求() {
     ));
 
     let base = version(b"limited", b"v1", 1, 10, RevisionOperation::Upsert);
-    let first = system_version(base, "rx1", 15);
+    let first = system_version(&base, "rx1", 15);
     let events = Box::leak(Box::new([
         first.system_evidence()[0],
         first.system_evidence()[0],
     ]));
-    let two = with_system_evidence(base, first.receipts(), events, &limits()).unwrap();
+    let two = with_system_evidence(&base, first.receipts(), events, &limits()).unwrap();
     let narrow = ResourceLimits::try_new(128, 1, 8, 128, 16, 32, 32, 16, 65536).unwrap();
     let original = system_context(20, 1);
     let policy = QueryPolicy::try_new(
@@ -856,7 +856,7 @@ fn 同一来源证据身份的矛盾内容拒绝选版() {
         &limits(),
     )
     .unwrap();
-    let changed = with_order(base, base.revision_order(), Some(conflicting_source));
+    let changed = with_order(&base, base.revision_order(), Some(conflicting_source));
     let keys = [base.identity().fact_key()];
     let ctx = context(
         20,
@@ -879,8 +879,8 @@ fn 同一来源证据身份的矛盾内容拒绝选版() {
 fn 同一消费事件不能跨修订绑定不同版本() {
     let old = version(b"shared-event", b"v1", 1, 10, RevisionOperation::Upsert);
     let new = version(b"shared-event", b"v2", 2, 11, RevisionOperation::Upsert);
-    let old = system_version(old, "rx1", 15);
-    let new = system_version(new, "rx1", 15);
+    let old = system_version(&old, "rx1", 15);
+    let new = system_version(&new, "rx1", 15);
     let keys = [old.identity().fact_key()];
     let coverage = CandidateCoverageRef::try_new(
         "authority1",
@@ -908,7 +908,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
     let v3 = version(b"chain", b"v3", 3, 30, RevisionOperation::Upsert);
     let digest = DigestRef::try_new("sha256-v1", b"chain", &limits()).unwrap();
     let root = with_order(
-        v1,
+        &v1,
         RevisionOrderRef::LinearSupersedes {
             predecessor: None,
             chain_digest: digest,
@@ -916,7 +916,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
         v1.source_evidence(),
     );
     let child = with_order(
-        v2,
+        &v2,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(v1.identity().revision_id()),
             chain_digest: digest,
@@ -924,7 +924,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
         v2.source_evidence(),
     );
     let sibling = with_order(
-        v3,
+        &v3,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(v1.identity().revision_id()),
             chain_digest: digest,
@@ -948,7 +948,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
         ),
         Err(PitError::InvalidRevisionChain)
     ));
-    let unproven = with_order(v2, v2.revision_order(), None);
+    let unproven = with_order(&v2, v2.revision_order(), None);
     assert!(matches!(
         evaluate_visibility(
             unproven,
@@ -966,7 +966,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
 #[test]
 fn tp_t087_same_revision_can_accumulate_independent_accepted_proof() {
     let proven = version(b"dup", b"v1", 1, 10, RevisionOperation::Upsert);
-    let missing_proof = with_order(proven, proven.revision_order(), None);
+    let missing_proof = with_order(&proven, proven.revision_order(), None);
     let key = [proven.identity().fact_key()];
     let ctx = context(
         20,
@@ -1077,11 +1077,11 @@ fn tp_t116_working_budget_rejects_before_allocating_selection_index() {
             b"t116chain",
             rev,
             i,
-            10 + i as i64,
+            10 + i.cast_signed(),
             RevisionOperation::Upsert,
         );
         let linked = with_order(
-            candidate,
+            &candidate,
             RevisionOrderRef::LinearSupersedes {
                 predecessor: prev,
                 chain_digest: digest,

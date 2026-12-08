@@ -30,6 +30,10 @@ pub struct FactKeyRef<'a>(&'a [u8]);
 
 impl<'a> FactKeyRef<'a> {
     /// 校验非空及显式资源上限，不修改键字节。
+    ///
+    /// # Errors
+    ///
+    /// 当键字节为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(value: &'a [u8], limits: &ResourceLimits) -> Result<Self, PitError> {
         Ok(Self(checked_bytes(value, limits.max_identity_bytes())?))
     }
@@ -46,6 +50,10 @@ pub struct RevisionIdRef<'a>(&'a [u8]);
 
 impl<'a> RevisionIdRef<'a> {
     /// 校验非空及显式资源上限，不修改身份字节。
+    ///
+    /// # Errors
+    ///
+    /// 当身份字节为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(value: &'a [u8], limits: &ResourceLimits) -> Result<Self, PitError> {
         Ok(Self(checked_bytes(value, limits.max_identity_bytes())?))
     }
@@ -65,6 +73,10 @@ pub struct DigestRef<'a> {
 
 impl<'a> DigestRef<'a> {
     /// 校验算法版本及摘要的显式大小界限。
+    ///
+    /// # Errors
+    ///
+    /// 当算法版本或摘要字节为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         algorithm_version: &'a str,
         bytes: &'a [u8],
@@ -95,6 +107,10 @@ pub struct PayloadRef<'a> {
 
 impl<'a> PayloadRef<'a> {
     /// 校验引用身份与版本均已声明。
+    ///
+    /// # Errors
+    ///
+    /// 当身份或版本为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         identity: &'a str,
         version: &'a str,
@@ -117,6 +133,10 @@ impl<'a> PayloadRef<'a> {
 }
 
 /// 当前事实版本的操作。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭版本操作枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RevisionOperation {
     /// 当前修订提供完整有效值。
@@ -126,6 +146,10 @@ pub enum RevisionOperation {
 }
 
 /// 来源发布证明的明确适用规则。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭来源发布证明要求枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceReleaseRequirement<'a> {
     /// 必须提供与当前候选绑定的来源发布证据引用。
@@ -138,6 +162,10 @@ pub enum SourceReleaseRequirement<'a> {
 }
 
 /// 来源或产品权威提供的修订顺序。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭修订顺序枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RevisionOrderRef<'a> {
     /// 同一个 order scope 内的非负来源序号。
@@ -158,6 +186,10 @@ pub enum RevisionOrderRef<'a> {
 
 impl<'a> RevisionOrderRef<'a> {
     /// 构造有界且非空的顺序作用域。
+    ///
+    /// # Errors
+    ///
+    /// 当 `order_scope` 为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn sequence(
         order_scope: &'a str,
         ordinal: u64,
@@ -181,6 +213,10 @@ pub struct FactVersionIdRef<'a> {
 
 impl<'a> FactVersionIdRef<'a> {
     /// 校验当前版本域的权威作用域。
+    ///
+    /// # Errors
+    ///
+    /// 当 `authority_scope` 为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         authority_scope: &'a str,
         fact_key: FactKeyRef<'a>,
@@ -251,6 +287,10 @@ pub struct FactVersionRef<'a>(FactVersionParts<'a>);
 
 impl<'a> FactVersionRef<'a> {
     /// 检查身份、载荷、顺序、证据引用及资源界限。
+    ///
+    /// # Errors
+    ///
+    /// 当引用超限、角色与 profile 不符、载荷与操作不匹配、修订链自环或证据绑定冲突时返回 [`PitError`]。
     pub fn try_new(parts: FactVersionParts<'a>, limits: &ResourceLimits) -> Result<Self, PitError> {
         checked_label(parts.input_provenance_ref, limits.max_identity_bytes())?;
         let roles = parts.source_temporal;

@@ -1,4 +1,9 @@
 //! Feature 040 SHA-256 绑定跨语言黄金向量回归测试（零新增 Cargo 依赖）。
+#![allow(
+    clippy::missing_assert_message,
+    clippy::panic_in_result_fn,
+    reason = "黄金向量集成测试以断言直接核对每条向量结果"
+)]
 
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -27,6 +32,10 @@ const SHA256_K: [u32; 64] = [
     0x748f_82ee, 0x78a5_636f, 0x84c8_7814, 0x8cc7_0208, 0x90be_fffa, 0xa450_6ceb, 0xbef9_a3f7, 0xc671_78f2,
 ];
 
+#[expect(
+    clippy::many_single_char_names,
+    reason = "SHA-256 FIPS 180-4 标准工作寄存器命名"
+)]
 fn sha256_hex(input: &[u8]) -> String {
     #[rustfmt::skip]
     let mut h: [u32; 8] = [
@@ -37,7 +46,8 @@ fn sha256_hex(input: &[u8]) -> String {
     buf.extend_from_slice(input);
     buf.push(0x80);
     buf.resize((buf.len() + 8).div_ceil(64) * 64 - 8, 0);
-    buf.extend_from_slice(&((input.len() as u64) * 8).to_be_bytes());
+    let bit_len = u64::try_from(input.len()).map_or(0, |n| n * 8);
+    buf.extend_from_slice(&bit_len.to_be_bytes());
     for chunk in buf.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
         for (slot, word) in w.iter_mut().zip(chunk.as_chunks::<4>().0) {
@@ -64,7 +74,11 @@ fn sha256_hex(input: &[u8]) -> String {
             *slot = slot.wrapping_add(delta);
         }
     }
-    h.iter().map(|word| format!("{word:08x}")).collect()
+    h.iter().fold(String::with_capacity(64), |mut acc, word| {
+        use std::fmt::Write as _;
+        let _ = write!(acc, "{word:08x}");
+        acc
+    })
 }
 
 type JsonMap = BTreeMap<String, Json>;
@@ -254,9 +268,9 @@ fn eval_civil_date(input: &Json) -> VecRes {
     match map.get("target_engine").map(as_str) {
         None | Some(Some("generic")) => Ok(date.to_string()),
         Some(Some("clickhouse_date32")) => {
-            let min = CivilDate::try_new(1900, 1, 1).map_err(|_| "INVALID_DATE")?;
-            let max = CivilDate::try_new(2299, 12, 31).map_err(|_| "INVALID_DATE")?;
-            if (min..=max).contains(&date) {
+            let min_date = CivilDate::try_new(1900, 1, 1).map_err(|_| "INVALID_DATE")?;
+            let max_date = CivilDate::try_new(2299, 12, 31).map_err(|_| "INVALID_DATE")?;
+            if (min_date..=max_date).contains(&date) {
                 Ok(date.to_string())
             } else {
                 Err("DATE_RANGE")
@@ -266,7 +280,7 @@ fn eval_civil_date(input: &Json) -> VecRes {
     }
 }
 
-fn check_event_field(field: TimeField<UnixTimeNs>) {
+fn check_event_field(field: &TimeField<UnixTimeNs>) {
     let na = TimeField::NotApplicable;
     let draft = TemporalDraft {
         event_time: field.clone(),
@@ -277,9 +291,9 @@ fn check_event_field(field: TimeField<UnixTimeNs>) {
         effective_time: na,
     };
     let res = draft.clone().validate(TemporalProfile::EventRecord);
-    match &field {
+    match field {
         TimeField::Known(ts) => {
-            assert!(res.is_ok_and(|t| t.event_time() == &TimeField::Known(*ts)))
+            assert!(res.is_ok_and(|t| t.event_time() == &TimeField::Known(*ts)));
         }
         TimeField::Unknown => assert_eq!(res, Err(TemporalError::MissingRequiredRole)),
         TimeField::NotApplicable => assert_eq!(res, Err(TemporalError::RoleNotApplicable)),
@@ -292,15 +306,15 @@ fn eval_time_state(input: &Json) -> VecRes {
     match (get_str(m, "state"), m.len()) {
         (Some("known"), 2) => {
             let ns = parse_strict_i64(m.get("unix_ns").ok_or("TIME_STATE")?)?;
-            check_event_field(TimeField::Known(UnixTimeNs::from_unix_nanos(ns)));
+            check_event_field(&TimeField::Known(UnixTimeNs::from_unix_nanos(ns)));
             Ok(ns.to_string())
         }
         (Some("unknown"), 1) => {
-            check_event_field(TimeField::Unknown);
+            check_event_field(&TimeField::Unknown);
             Ok("unknown".into())
         }
         (Some("not_applicable"), 1) => {
-            check_event_field(TimeField::NotApplicable);
+            check_event_field(&TimeField::NotApplicable);
             Ok("not_applicable".into())
         }
         _ => Err("TIME_STATE"),
@@ -318,11 +332,11 @@ fn eval_pit_state_5(input: &Json) -> VecRes {
     match get_str(m, "state").ok_or("PIT_STATE")? {
         "known" if get_str(m, "raw_value") != Some(".") => {
             let ns = parse_strict_i64(m.get("unix_ns").ok_or("PIT_STATE")?)?;
-            check_event_field(TimeField::Known(UnixTimeNs::from_unix_nanos(ns)));
+            check_event_field(&TimeField::Known(UnixTimeNs::from_unix_nanos(ns)));
             Ok(format!("known:{ns}"))
         }
         "unknown" if no_ns => {
-            check_event_field(TimeField::Unknown);
+            check_event_field(&TimeField::Unknown);
             match (m.contains_key("raw_value"), ne("raw_value")) {
                 (true, Some(raw)) => Ok(format!("unknown:raw={raw}")),
                 (false, _) => Ok("unknown".into()),
@@ -330,7 +344,7 @@ fn eval_pit_state_5(input: &Json) -> VecRes {
             }
         }
         "not_applicable" if no_ns => {
-            check_event_field(TimeField::NotApplicable);
+            check_event_field(&TimeField::NotApplicable);
             Ok("not_applicable".into())
         }
         "retracted" if no_ns && ne("reason").is_some() => Ok("retracted".into()),

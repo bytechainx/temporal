@@ -15,6 +15,10 @@ pub struct CivilDate {
 
 impl CivilDate {
     /// 构造有效的公历日期，年份限于 1 到 9999。
+    ///
+    /// # Errors
+    ///
+    /// 当年、月或日不构成合法公历日期时返回 [`TemporalError::InvalidDate`]。
     pub fn try_new(year: u16, month: u8, day: u8) -> Result<Self, TemporalError> {
         if !(1..=9999).contains(&year) || !(1..=12).contains(&month) {
             return Err(TemporalError::InvalidDate);
@@ -100,6 +104,10 @@ pub struct AbsoluteTimeRange {
 
 impl AbsoluteTimeRange {
     /// 构造非空的 `[start, end_exclusive)`。
+    ///
+    /// # Errors
+    ///
+    /// 当 `start >= end_exclusive` 时返回 [`TemporalError::InvalidInterval`]。
     pub fn try_new(start: UnixTimeNs, end_exclusive: UnixTimeNs) -> Result<Self, TemporalError> {
         if start >= end_exclusive {
             return Err(TemporalError::InvalidInterval);
@@ -127,9 +135,11 @@ impl AbsoluteTimeRange {
 
     /// 返回范围长度；完整 `i64` 坐标跨度也可表示。
     pub fn duration(self) -> Duration {
-        let nanos =
-            i128::from(self.end_exclusive.as_unix_nanos()) - i128::from(self.start.as_unix_nanos());
-        Duration::from_nanos(nanos as u64)
+        let nanos = self
+            .end_exclusive
+            .as_unix_nanos()
+            .abs_diff(self.start.as_unix_nanos());
+        Duration::from_nanos(nanos)
     }
 
     /// 返回非空交集；仅相邻时返回 `None`。
@@ -170,6 +180,10 @@ pub struct ObservationPeriod {
 
 impl ObservationPeriod {
     /// 校验半开期间、粒度边界和非空日历引用。
+    ///
+    /// # Errors
+    ///
+    /// 当起止顺序非法、日历引用为空或边界不符合粒度定义时返回 [`TemporalError::InvalidPeriod`]。
     pub fn try_new(
         start: CivilDate,
         end_exclusive: CivilDate,
@@ -283,6 +297,10 @@ pub struct EffectiveInterval {
 
 impl EffectiveInterval {
     /// 构造半开生效区间。
+    ///
+    /// # Errors
+    ///
+    /// 当显式终点不晚于 `start` 时返回 [`TemporalError::InvalidInterval`]。
     pub fn try_new(
         start: UnixTimeNs,
         end_exclusive: Option<UnixTimeNs>,

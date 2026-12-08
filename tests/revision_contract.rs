@@ -1,3 +1,5 @@
+//! 事实版本身份与载荷操作校验合同测试。
+
 use temporal::{
     DatasetSnapshotRef, DigestRef, FactKeyRef, FactVersionIdRef, FactVersionParts, FactVersionRef,
     PayloadRef, PitError, ResourceLimits, RevisionIdRef, RevisionOperation, RevisionOrderRef,
@@ -9,6 +11,10 @@ fn limits() -> Result<ResourceLimits, PitError> {
 }
 
 #[test]
+#[expect(
+    clippy::panic_in_result_fn,
+    reason = "集成测试返回 Result 以使用 ? 传播构造错误，同时通过断言验证合同"
+)]
 fn 完整身份与载荷操作受到校验() -> Result<(), Box<dyn std::error::Error>> {
     let limits = limits()?;
     let key = FactKeyRef::try_new(b"same", &limits)?;

@@ -25,6 +25,10 @@ pub struct SelectedEvidenceRef<'a> {
 }
 
 /// 单事实严格查询的结果。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "三态封闭选版结果枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy)]
 pub enum FactOutcome<'a> {
     /// 当前可见且未撤回的完整版本。
@@ -86,6 +90,10 @@ pub struct PitManifestRef<'a> {
 }
 
 /// 单一完整事实键的严格 PIT 选版。
+///
+/// # Errors
+///
+/// 当查询上下文、覆盖声明、证据绑定、修订顺序或资源界限校验失败时返回 [`PitError`]。
 pub fn select_fact_as_of<'a>(
     candidates: &'a [FactVersionRef<'a>],
     coverage: CandidateCoverageRef<'a>,
@@ -100,7 +108,7 @@ pub fn select_fact_as_of<'a>(
             candidates,
             coverage,
         },
-        context,
+        &context,
     )?;
     result
         .outcomes
@@ -110,6 +118,10 @@ pub fn select_fact_as_of<'a>(
 }
 
 /// 单一权威作用域内所有声明事实的严格 PIT 选版。
+///
+/// # Errors
+///
+/// 当查询上下文、覆盖声明、证据绑定、修订顺序或资源界限校验失败时返回 [`PitError`]。
 pub fn select_facts_as_of<'a>(
     input: QueryInputRef<'a>,
     context: AsOfContext<'a>,
@@ -117,7 +129,7 @@ pub fn select_facts_as_of<'a>(
     if context.policy().output_scope() != OutputScope::AllFacts {
         return Err(PitError::ContextMismatch);
     }
-    select_impl(input, context)
+    select_impl(input, &context)
 }
 
 /// 一个事实级失败：失败归属于声明的事实键，调用方必须检查后再使用结果。
@@ -146,6 +158,10 @@ pub struct PitPartialResult<'a> {
 /// 错误进入 `failures`，其余事实照常选版；查询级错误（覆盖声明、资源
 /// 上限、证据身份去重等）仍整体返回 `Err`。`failures` 非空表示结果
 /// 不完整，调用方不得把 `outcomes` 当作全量答案。
+///
+/// # Errors
+///
+/// 当输出范围不是 `AllFacts` 或发生查询级校验失败（覆盖声明、资源上限、证据身份去重等）时返回 [`PitError`]。
 pub fn select_facts_as_of_partial<'a>(
     input: QueryInputRef<'a>,
     context: AsOfContext<'a>,
@@ -153,7 +169,7 @@ pub fn select_facts_as_of_partial<'a>(
     if context.policy().output_scope() != OutputScope::AllFacts {
         return Err(PitError::ContextMismatch);
     }
-    select_impl_partial(input, context)
+    select_impl_partial(input, &context)
 }
 
 struct PreparedQuery<'a> {
@@ -163,9 +179,9 @@ struct PreparedQuery<'a> {
 
 fn prepare_query<'a>(
     input: QueryInputRef<'a>,
-    context: AsOfContext<'a>,
+    context: &AsOfContext<'a>,
 ) -> Result<PreparedQuery<'a>, PitError> {
-    input.coverage.validate_for(context)?;
+    input.coverage.validate_for(*context)?;
     let limits = context.policy().limits();
     validate_query_limits(input, context)?;
     if input.candidates.len() > limits.max_candidates()
@@ -225,7 +241,7 @@ fn prepare_query<'a>(
 
 fn select_impl<'a>(
     input: QueryInputRef<'a>,
-    context: AsOfContext<'a>,
+    context: &AsOfContext<'a>,
 ) -> Result<PitResult<'a>, PitError> {
     let PreparedQuery { keys, ordered } = prepare_query(input, context)?;
     let limits = context.policy().limits();
@@ -248,8 +264,8 @@ fn select_impl<'a>(
         }
         let identity = version.identity();
         if index > 0
-            && revision_sort_key(ordered[index - 1]) == revision_sort_key(version)
-            && prior_version.is_some_and(|previous| !same_revision_content(previous, version))
+            && revision_sort_key(&ordered[index - 1]) == revision_sort_key(&version)
+            && prior_version.is_some_and(|previous| !same_revision_content(&previous, &version))
         {
             return Err(PitError::ConflictingRevision);
         }
@@ -269,7 +285,7 @@ fn select_impl<'a>(
         {
             return Err(PitError::ContextMismatch);
         }
-        match evaluate_visibility(version, context)? {
+        match evaluate_visibility(version, *context)? {
             VisibilityDecision::Visible => visible.push(version),
             VisibilityDecision::NotVisible(_) => {}
             VisibilityDecision::Indeterminate(_) => uncertain.push(version),
@@ -278,16 +294,16 @@ fn select_impl<'a>(
     let mut visible_index = 0;
     for unknown in uncertain {
         while visible_index < visible.len()
-            && revision_sort_key(visible[visible_index]) < revision_sort_key(unknown)
+            && revision_sort_key(&visible[visible_index]) < revision_sort_key(&unknown)
         {
             visible_index += 1;
         }
         if visible_index >= visible.len()
-            || revision_sort_key(visible[visible_index]) != revision_sort_key(unknown)
+            || revision_sort_key(&visible[visible_index]) != revision_sort_key(&unknown)
         {
             return Err(PitError::IndeterminateSelection);
         }
-        if !same_revision_content(visible[visible_index], unknown) {
+        if !same_revision_content(&visible[visible_index], &unknown) {
             return Err(PitError::ConflictingRevision);
         }
     }
@@ -306,7 +322,7 @@ fn select_impl<'a>(
     Ok(PitResult {
         outcomes,
         manifest: PitManifestRef {
-            context,
+            context: *context,
             coverage_manifest_ref: input.coverage.manifest_ref(),
             coverage_adapter_ref: input.coverage.adapter_ref(),
             coverage_acceptance_ref: input.coverage.acceptance_ref(),
@@ -316,7 +332,7 @@ fn select_impl<'a>(
 
 fn select_impl_partial<'a>(
     input: QueryInputRef<'a>,
-    context: AsOfContext<'a>,
+    context: &AsOfContext<'a>,
 ) -> Result<PitPartialResult<'a>, PitError> {
     let PreparedQuery { keys, ordered } = prepare_query(input, context)?;
     let limits = context.policy().limits();
@@ -342,8 +358,8 @@ fn select_impl_partial<'a>(
         }
         let identity = version.identity();
         if index > 0
-            && revision_sort_key(ordered[index - 1]) == revision_sort_key(version)
-            && prior_version.is_some_and(|previous| !same_revision_content(previous, version))
+            && revision_sort_key(&ordered[index - 1]) == revision_sort_key(&version)
+            && prior_version.is_some_and(|previous| !same_revision_content(&previous, &version))
         {
             failed
                 .entry(identity.fact_key().as_bytes())
@@ -368,7 +384,7 @@ fn select_impl_partial<'a>(
                 .or_insert((identity.fact_key(), PitError::ContextMismatch));
             continue;
         }
-        match evaluate_visibility(version, context) {
+        match evaluate_visibility(version, *context) {
             Ok(VisibilityDecision::Visible) => visible.push(version),
             Ok(VisibilityDecision::NotVisible(_)) => {}
             Ok(VisibilityDecision::Indeterminate(_)) => uncertain.push(version),
@@ -382,20 +398,20 @@ fn select_impl_partial<'a>(
     let mut visible_index = 0;
     for unknown in uncertain {
         while visible_index < visible.len()
-            && revision_sort_key(visible[visible_index]) < revision_sort_key(unknown)
+            && revision_sort_key(&visible[visible_index]) < revision_sort_key(&unknown)
         {
             visible_index += 1;
         }
         let identity = unknown.identity();
         if visible_index >= visible.len()
-            || revision_sort_key(visible[visible_index]) != revision_sort_key(unknown)
+            || revision_sort_key(&visible[visible_index]) != revision_sort_key(&unknown)
         {
             failed
                 .entry(identity.fact_key().as_bytes())
                 .or_insert((identity.fact_key(), PitError::IndeterminateSelection));
             continue;
         }
-        if !same_revision_content(visible[visible_index], unknown) {
+        if !same_revision_content(&visible[visible_index], &unknown) {
             failed
                 .entry(identity.fact_key().as_bytes())
                 .or_insert((identity.fact_key(), PitError::ConflictingRevision));
@@ -428,7 +444,7 @@ fn select_impl_partial<'a>(
             .map(|(fact_key, error)| FactFailureRef { fact_key, error })
             .collect(),
         manifest: PitManifestRef {
-            context,
+            context: *context,
             coverage_manifest_ref: input.coverage.manifest_ref(),
             coverage_adapter_ref: input.coverage.adapter_ref(),
             coverage_acceptance_ref: input.coverage.acceptance_ref(),
@@ -438,7 +454,7 @@ fn select_impl_partial<'a>(
 
 pub(super) fn validate_query_limits(
     input: QueryInputRef<'_>,
-    context: AsOfContext<'_>,
+    context: &AsOfContext<'_>,
 ) -> Result<(), PitError> {
     let limits = context.policy().limits();
     let max = limits.max_identity_bytes();
@@ -488,14 +504,14 @@ pub(super) fn validate_query_limits(
             check(part.log_epoch().as_bytes())?;
         }
     }
-    for &version in input.candidates {
+    for version in input.candidates {
         validate_version_limits(version, max, limits.max_evidence_per_version())?;
     }
     Ok(())
 }
 
 pub(super) fn validate_version_limits(
-    version: FactVersionRef<'_>,
+    version: &FactVersionRef<'_>,
     max: usize,
     max_evidence: usize,
 ) -> Result<(), PitError> {
@@ -600,7 +616,7 @@ fn validate_evidence_refs(
 fn select_group<'a>(
     versions: &[FactVersionRef<'a>],
     key: FactKeyRef<'a>,
-    context: AsOfContext<'a>,
+    context: &AsOfContext<'a>,
 ) -> Result<FactOutcome<'a>, PitError> {
     if versions.is_empty() {
         return Ok(FactOutcome::NoVisibleVersion {
@@ -616,7 +632,7 @@ fn select_group<'a>(
         if let Some(&previous) = distinct.last()
             && previous.identity().revision_id() == version.identity().revision_id()
         {
-            if !same_revision_content(previous, version) {
+            if !same_revision_content(&previous, &version) {
                 return Err(PitError::ConflictingRevision);
             }
             continue;
@@ -629,11 +645,11 @@ fn select_group<'a>(
             select_chain(&distinct, context.policy().limits().max_chain_depth())?
         }
     };
-    let mut evidence = selected_evidence(chosen, context)?;
-    for &version in versions {
+    let mut evidence = selected_evidence(&chosen, context)?;
+    for version in versions {
         if version.identity() == chosen.identity() {
             let candidate = selected_evidence(version, context)?;
-            if earlier_evidence(candidate, evidence, context) {
+            if earlier_evidence(&candidate, &evidence, context) {
                 evidence = candidate;
             }
         }
@@ -652,14 +668,14 @@ fn select_group<'a>(
     })
 }
 
-fn revision_sort_key(version: FactVersionRef<'_>) -> (&[u8], &[u8]) {
+fn revision_sort_key<'a>(version: &FactVersionRef<'a>) -> (&'a [u8], &'a [u8]) {
     (
         version.identity().fact_key().as_bytes(),
         version.identity().revision_id().as_bytes(),
     )
 }
 
-fn same_revision_content(left: FactVersionRef<'_>, right: FactVersionRef<'_>) -> bool {
+fn same_revision_content(left: &FactVersionRef<'_>, right: &FactVersionRef<'_>) -> bool {
     left.identity().semantic_digest() == right.identity().semantic_digest()
         && left.operation() == right.operation()
         && left.payload_ref() == right.payload_ref()
@@ -677,7 +693,7 @@ fn same_revision_content(left: FactVersionRef<'_>, right: FactVersionRef<'_>) ->
 
 fn validate_evidence_identity(
     input: QueryInputRef<'_>,
-    context: AsOfContext<'_>,
+    context: &AsOfContext<'_>,
     reserved_bytes: usize,
 ) -> Result<(), PitError> {
     let system = context.system_cut().is_some();
@@ -828,9 +844,9 @@ fn validate_evidence_identity(
 }
 
 fn earlier_evidence(
-    candidate: SelectedEvidenceRef<'_>,
-    current: SelectedEvidenceRef<'_>,
-    context: AsOfContext<'_>,
+    candidate: &SelectedEvidenceRef<'_>,
+    current: &SelectedEvidenceRef<'_>,
+    context: &AsOfContext<'_>,
 ) -> bool {
     if context.system_cut().is_some() {
         let Some(a) = candidate.system else {
@@ -859,20 +875,20 @@ fn earlier_evidence(
 
 fn select_sequence<'a>(versions: &[FactVersionRef<'a>]) -> Result<FactVersionRef<'a>, PitError> {
     let mut chosen = versions[0];
-    let (scope, mut max) = match chosen.revision_order() {
-        RevisionOrderRef::AuthoritativeSequence {
-            order_scope,
-            ordinal,
-        } => (order_scope, ordinal),
-        _ => return Err(PitError::ContextMismatch),
+    let RevisionOrderRef::AuthoritativeSequence {
+        order_scope: scope,
+        ordinal: mut max,
+    } = chosen.revision_order()
+    else {
+        return Err(PitError::ContextMismatch);
     };
     for &version in &versions[1..] {
-        let (other_scope, ordinal) = match version.revision_order() {
-            RevisionOrderRef::AuthoritativeSequence {
-                order_scope,
-                ordinal,
-            } => (order_scope, ordinal),
-            _ => return Err(PitError::ContextMismatch),
+        let RevisionOrderRef::AuthoritativeSequence {
+            order_scope: other_scope,
+            ordinal,
+        } = version.revision_order()
+        else {
+            return Err(PitError::ContextMismatch);
         };
         if other_scope != scope {
             return Err(PitError::IncomparableOrderScope);
@@ -913,9 +929,9 @@ fn select_chain<'a>(
     has_successor.resize(versions.len(), false);
     let mut root_count = 0;
     for &version in versions {
-        let predecessor = match version.revision_order() {
-            RevisionOrderRef::LinearSupersedes { predecessor, .. } => predecessor,
-            _ => return Err(PitError::ContextMismatch),
+        let RevisionOrderRef::LinearSupersedes { predecessor, .. } = version.revision_order()
+        else {
+            return Err(PitError::ContextMismatch);
         };
         if let Some(previous) = predecessor {
             let index = versions
@@ -965,7 +981,9 @@ fn select_chain<'a>(
             RevisionOrderRef::LinearSupersedes {
                 predecessor: None, ..
             } => break,
-            _ => return Err(PitError::ContextMismatch),
+            RevisionOrderRef::AuthoritativeSequence { .. } => {
+                return Err(PitError::ContextMismatch);
+            }
         }
     }
     if depth != versions.len() {
@@ -975,8 +993,8 @@ fn select_chain<'a>(
 }
 
 fn selected_evidence<'a>(
-    version: FactVersionRef<'a>,
-    context: AsOfContext<'_>,
+    version: &FactVersionRef<'a>,
+    context: &AsOfContext<'_>,
 ) -> Result<SelectedEvidenceRef<'a>, PitError> {
     let mut result = SelectedEvidenceRef {
         source: version.source_evidence(),

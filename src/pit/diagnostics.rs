@@ -25,12 +25,16 @@ pub struct AdministrativeDiagnostics<'a> {
 }
 
 /// 显式请求候选明细；结果含未来身份，调用方不得送入策略或特征计算。
+///
+/// # Errors
+///
+/// 当覆盖校验失败、候选或诊断数量超出资源上限、或候选上下文不匹配时返回 [`PitError`]。
 pub fn inspect_candidates<'a>(
     input: QueryInputRef<'a>,
     context: AsOfContext<'a>,
 ) -> Result<AdministrativeDiagnostics<'a>, PitError> {
     input.coverage.validate_for(context)?;
-    validate_query_limits(input, context)?;
+    validate_query_limits(input, &context)?;
     let limits = context.policy().limits();
     if input.candidates.len() > limits.max_candidates()
         || input.candidates.len() > limits.max_diagnostics()

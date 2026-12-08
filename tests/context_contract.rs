@@ -1,3 +1,5 @@
+//! 查询上下文与资源上限绑定合同测试。
+
 use temporal::{
     AsOfContext, AsOfContextParts, CandidateCoverageRef, CoverageState, CutPartitionRef,
     DatasetSnapshotRef, EvidenceAcceptance, FactKeyRef, KnowledgeBasis, OutputScope, PitError,
@@ -6,6 +8,10 @@ use temporal::{
 };
 
 #[test]
+#[expect(
+    clippy::panic_in_result_fn,
+    reason = "集成测试返回 Result 以使用 ? 传播构造错误，同时通过断言验证合同"
+)]
 fn 查询必须显式绑定模式快照和覆盖() -> Result<(), Box<dyn std::error::Error>> {
     let limits = ResourceLimits::try_new(64, 8, 4, 20, 10, 10, 10, 10, 4096)?;
     let policy = QueryPolicy::try_new(

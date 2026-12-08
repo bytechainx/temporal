@@ -1,6 +1,6 @@
 //! spec.md §21.3 覆盖矩阵采样；正式回归阈值须在受控机器冻结。
 //!
-//! 输出每行一个 JSON 对象：cell / n / median_ns / p95_ns / allocs_per_op / peak_rss_kib。
+//! 输出每行一个 JSON 对象：cell / n / `median_ns` / `p95_ns` / `allocs_per_op` / `peak_rss_kib`。
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::error::Error;
@@ -29,10 +29,12 @@ unsafe impl GlobalAlloc for CountingAlloc {
         if COUNTING.load(Ordering::Relaxed) {
             ALLOCS.fetch_add(1, Ordering::Relaxed);
         }
+        // SAFETY: 透传给标准库 System 分配器，layout 由 GlobalAlloc 调用方保证合法。
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: 透传给标准库 System 分配器，ptr 与 layout 由 GlobalAlloc 调用方保证匹配。
         unsafe { System.dealloc(ptr, layout) };
     }
 
@@ -40,6 +42,7 @@ unsafe impl GlobalAlloc for CountingAlloc {
         if COUNTING.load(Ordering::Relaxed) {
             ALLOCS.fetch_add(1, Ordering::Relaxed);
         }
+        // SAFETY: 透传给标准库 System 分配器，参数由 GlobalAlloc 调用方保证有效。
         unsafe { System.realloc(ptr, layout, new_size) }
     }
 }
@@ -169,7 +172,11 @@ fn build(revisions: usize, variant: Variant) -> Result<Fixture, Box<dyn Error>> 
                 },
                 payload_ref: if withdraw { None } else { Some(payload) },
                 source_temporal: temporal.source_roles(),
-                revision_order: RevisionOrderRef::sequence("order", ordinal as u64, limits)?,
+                revision_order: RevisionOrderRef::sequence(
+                    "order",
+                    u64::try_from(ordinal)?,
+                    limits,
+                )?,
                 source_evidence: Some(evidence),
                 receipts: &[],
                 system_evidence: &[],
@@ -207,23 +214,28 @@ fn stats(mut values: Vec<u128>) -> (u128, u128) {
     values.sort_unstable();
     let n = values.len();
     let median = values[n / 2];
-    let index = ((n as f64 * 0.95).ceil() as usize)
-        .saturating_sub(1)
-        .min(n - 1);
+    let index = (n * 95).div_ceil(100).saturating_sub(1).min(n - 1);
     (median, values[index])
 }
 
 fn emit(cell: &str, n: usize, values: Vec<u128>, allocs_per_op: u128, peak: u64) {
     let (median, p95) = stats(values);
-    println!(
-        "{{\"cell\":\"{cell}\",\"n\":{n},\"median_ns\":{median},\"p95_ns\":{p95},\"allocs_per_op\":{allocs_per_op},\"peak_rss_kib\":{peak}}}"
-    );
+    #[expect(
+        clippy::print_stdout,
+        reason = "基准测试需要向标准输出打印 JSON 采样结果"
+    )]
+    {
+        println!(
+            "{{\"cell\":\"{cell}\",\"n\":{n},\"median_ns\":{median},\"p95_ns\":{p95},\"allocs_per_op\":{allocs_per_op},\"peak_rss_kib\":{peak}}}"
+        );
+    }
 }
 
 fn measure<F: FnMut()>(cell: &str, mut op: F, iterations: usize, samples: usize) {
     op();
     let mut values = Vec::with_capacity(samples);
     let mut allocs = 0_u64;
+    let iterations_u128 = u128::try_from(iterations).unwrap_or(u128::MAX);
     for _ in 0..samples {
         ALLOCS.store(0, Ordering::Relaxed);
         COUNTING.store(true, Ordering::Relaxed);
@@ -234,9 +246,12 @@ fn measure<F: FnMut()>(cell: &str, mut op: F, iterations: usize, samples: usize)
         let elapsed = started.elapsed().as_nanos();
         COUNTING.store(false, Ordering::Relaxed);
         allocs += ALLOCS.load(Ordering::Relaxed);
-        values.push(elapsed / iterations as u128);
+        values.push(elapsed / iterations_u128);
     }
-    let per_op = allocs / (samples as u64 * iterations as u64);
+    let total_ops = u64::try_from(samples)
+        .unwrap_or(u64::MAX)
+        .saturating_mul(u64::try_from(iterations).unwrap_or(u64::MAX));
+    let per_op = allocs / total_ops;
     emit(cell, iterations, values, u128::from(per_op), peak_rss_kib());
 }
 
@@ -273,7 +288,7 @@ fn select_cell(revisions: usize, variant: Variant, samples: usize) -> Result<(),
         &name,
         revisions,
         values,
-        u128::from(allocs_total / samples as u64),
+        u128::from(allocs_total / u64::try_from(samples)?),
         peak_rss_kib(),
     );
     Ok(())

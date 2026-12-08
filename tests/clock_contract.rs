@@ -1,4 +1,5 @@
-#![allow(clippy::unwrap_used)]
+//! 时钟抽象与系统时钟实现合同测试。
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

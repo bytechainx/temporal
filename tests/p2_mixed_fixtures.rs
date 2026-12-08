@@ -7,7 +7,7 @@
 //!
 //! 因此本文件的通过**不等于**对应 mixed 项 PASS；GATE 仍需两侧证据齐备。
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use temporal::{
     AbsoluteTimeRange, AsOfContext, AsOfContextParts, CandidateCoverageRef, CivilDate,
@@ -180,7 +180,7 @@ fn version(
 }
 
 fn system_version(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receiver_epoch: &'static str,
     receipt_at: i64,
 ) -> FactVersionRef<'static> {
@@ -257,7 +257,7 @@ fn system_version(
 }
 
 fn with_system_evidence(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receipts: &'static [ReceiptEvidenceRef<'static>],
     events: &'static [SystemVisibilityEvidenceRef<'static>],
     limits: &ResourceLimits,
@@ -302,12 +302,12 @@ fn coverage<'a>(
     .unwrap()
 }
 
-fn selected_revision<'a>(outcome: FactOutcome<'a>) -> Option<&'a [u8]> {
+fn selected_revision<'a>(outcome: &FactOutcome<'a>) -> Option<&'a [u8]> {
     match outcome {
         FactOutcome::Selected { version, .. } | FactOutcome::Withdrawn { version, .. } => {
             Some(version.revision_id().as_bytes())
         }
-        _ => None,
+        FactOutcome::NoVisibleVersion { .. } => None,
     }
 }
 
@@ -361,7 +361,7 @@ fn tp_t128_temporary_and_final_version_select_semantics() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(past), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&past), Some(b"v1".as_slice()));
     // 最终版在 cutoff 后才可见：cutoff=50 时选最终版。
     let later_ctx = context(
         50,
@@ -374,7 +374,7 @@ fn tp_t128_temporary_and_final_version_select_semantics() {
         later_ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(later), Some(b"v2".as_slice()));
+    assert_eq!(selected_revision(&later), Some(b"v2".as_slice()));
     // 不因「closed」语义忽略发布时间：最终版发布晚于 cutoff 时不可见。
     assert!(matches!(
         evaluate_visibility(final_v, ctx).unwrap(),
@@ -388,7 +388,7 @@ fn tp_t128_temporary_and_final_version_select_semantics() {
 fn tp_t133_unsigned_range_overflow_checked_before_conversion() {
     // u64 大于 i64::MAX 的原始值：先检查后转换，不使用 `as` 强转 wrap。
     let raw_u64: u64 = u64::MAX;
-    assert!(raw_u64 > i64::MAX as u64);
+    assert!(raw_u64 > i64::MAX.cast_unsigned());
     // 检查后转换返回明确错误，不 wrap。
     assert!(UnixTimeNs::try_from_unix_seconds(i64::MAX).is_err());
     assert_eq!(
@@ -451,7 +451,7 @@ fn tp_t142_closed_interval_grid_conversion_no_overflow() {
     assert_eq!(ceil_div(i64::MIN, scale), i64::MIN.div_euclid(scale) + 1);
     // 无网格点范围 → 空请求结果（不 panic、不溢出）。
     let empty = AbsoluteTimeRange::try_new(time(0), time(1)).unwrap();
-    assert!(empty.duration().as_nanos() < scale as u128);
+    assert!(empty.duration().as_nanos() < u128::try_from(scale).unwrap());
     // 网格换算与投影一致：无损单位往返。
     assert_eq!(
         unix_ns_to_stored(
@@ -476,7 +476,7 @@ fn tp_t142_closed_interval_grid_conversion_no_overflow() {
 #[test]
 fn tp_t149_rebuilt_log_epoch_isolation() {
     let base = version(b"t149", b"v1", 1, 10, RevisionOperation::Upsert);
-    let first = system_version(base, "rx1", 15);
+    let first = system_version(&base, "rx1", 15);
     let proof = first.system_evidence()[0].proof();
     // 同名分区 offset 重置：新事件墙钟较早（cursor=0），但 epoch 不同。
     let early_bounds = TimeBounds::try_new(
@@ -502,7 +502,7 @@ fn tp_t149_rebuilt_log_epoch_isolation() {
         &limits(),
     )
     .unwrap()]));
-    let rebuilt = with_system_evidence(base, first.receipts(), rebuilt_events, &limits()).unwrap();
+    let rebuilt = with_system_evidence(&base, first.receipts(), rebuilt_events, &limits()).unwrap();
     // epoch/cut 隔离：cut 的 boundary_epoch 是 log1，log2 事件不在该覆盖声明内，
     // 成员关系未证明 → Indeterminate，不得推断为确定不可见（WP-01）。
     assert!(matches!(
@@ -585,7 +585,7 @@ fn tp_t154_three_state_wire_validation() {
     assert!(draft.clone().validate(TemporalProfile::EventRecord).is_ok());
     // 合法 epoch：0 是合法已知值，不与 Unknown/NA 混同。
     draft.event_time = TimeField::Known(time(0));
-    assert!(draft.clone().validate(TemporalProfile::EventRecord).is_ok());
+    assert!(draft.validate(TemporalProfile::EventRecord).is_ok());
     // 三态互不混同。
     assert_ne!(TimeField::<UnixTimeNs>::Known(time(0)), TimeField::Unknown);
     assert_ne!(
@@ -715,7 +715,7 @@ fn tp_t158_downstream_selection_matches_core_strict() {
     )
     .unwrap();
     assert!(matches!(outcome, FactOutcome::Withdrawn { .. }));
-    assert_eq!(selected_revision(outcome), Some(b"w".as_slice()));
+    assert_eq!(selected_revision(&outcome), Some(b"w".as_slice()));
     // 不能先 max：未来高序修订不可见时不得选它。
     assert!(matches!(
         evaluate_visibility(future, ctx).unwrap(),
@@ -757,10 +757,6 @@ fn tp_t158_downstream_selection_matches_core_strict() {
 
 #[test]
 fn tp_t162_local_error_adaptation_without_kernel_dependency() {
-    // 自由函数/自有新类型可用：temporal 错误可独立分类与消费。
-    let err = PitError::ContextMismatch;
-    assert_eq!(err.code(), "PIT_CONTEXT_MISMATCH");
-    assert_eq!(err.to_string(), "查询上下文不匹配");
     // 消费方可自由映射到自有新类型（此处以本地枚举模拟）。
     #[derive(Debug, PartialEq, Eq)]
     enum LocalError {
@@ -768,6 +764,11 @@ fn tp_t162_local_error_adaptation_without_kernel_dependency() {
         Fail,
         Degrade,
     }
+    fn assert_send_sync<T: Send + Sync>() {}
+    // 自由函数/自有新类型可用：temporal 错误可独立分类与消费。
+    let err = PitError::ContextMismatch;
+    assert_eq!(err.code(), "PIT_CONTEXT_MISMATCH");
+    assert_eq!(err.to_string(), "查询上下文不匹配");
     let mapped = match err {
         PitError::LimitExceeded | PitError::ResourceUnavailable => LocalError::Retry,
         PitError::ContextMismatch | PitError::EvidenceMismatch => LocalError::Fail,
@@ -785,7 +786,6 @@ fn tp_t162_local_error_adaptation_without_kernel_dependency() {
         .unwrap();
     assert!(!deps.contains("kernel"), "no kernel dependency: {deps}");
     // Send + Sync：错误可跨线程传播给消费方。
-    fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<PitError>();
     assert_send_sync::<TimeError>();
     assert_send_sync::<PrecisionError>();
@@ -1084,7 +1084,7 @@ fn tp_t175_distinct_completeness_scopes() {
     // 两种完整性不互相代替：Complete 的通过不抵消 Incomplete 的失败。
     // 系统日志完整（cut 含分区）但 PIT 缺版本 → 仍失败。
     let system_parts = system_context(20, 1);
-    let system_candidate = system_version(a, "rx1", 15);
+    let system_candidate = system_version(&a, "rx1", 15);
     assert!(matches!(
         evaluate_visibility(system_candidate, system_parts),
         Ok(VisibilityDecision::Visible)
@@ -1127,7 +1127,7 @@ fn tp_t176_future_append_property_extension() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(old_result), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&old_result), Some(b"v1".as_slice()));
     // 未来追加：新修订发布晚于 cutoff，旧证据不变。
     let future = version(b"t176", b"v2", 2, 40, RevisionOperation::Upsert);
     let with_future = [old, future];
@@ -1137,9 +1137,9 @@ fn tp_t176_future_append_property_extension() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(after), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&after), Some(b"v1".as_slice()));
     // 历史语义结果不变：旧快照查询仍返回 v1。
-    assert_eq!(selected_revision(old_result), selected_revision(after));
+    assert_eq!(selected_revision(&old_result), selected_revision(&after));
     // 管理扫描统计可不同：诊断条目数包含未来候选。
     let diagnostics = inspect_candidates(
         QueryInputRef {

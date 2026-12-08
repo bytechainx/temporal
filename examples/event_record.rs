@@ -2,6 +2,7 @@
 
 use temporal::{TemporalDraft, TemporalProfile, TimeField, UnixTimeNs};
 
+#[expect(clippy::panic_in_result_fn, reason = "示例程序通过断言演示校验结果")]
 fn main() -> Result<(), temporal::TemporalError> {
     let draft = TemporalDraft {
         event_time: TimeField::Known(UnixTimeNs::from_unix_nanos(1_000)),
@@ -12,6 +13,10 @@ fn main() -> Result<(), temporal::TemporalError> {
         effective_time: TimeField::NotApplicable,
     };
     let event = draft.validate(TemporalProfile::EventRecord)?;
-    assert_eq!(event.received_time().as_unix_nanos(), 1_100);
+    assert_eq!(
+        event.received_time().as_unix_nanos(),
+        1_100,
+        "校验后的接收时刻应与输入一致"
+    );
     Ok(())
 }

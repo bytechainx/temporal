@@ -16,6 +16,10 @@ fn label<'a>(value: &'a str, limits: &ResourceLimits) -> Result<&'a str, PitErro
 }
 
 /// 时间区间的质量说明；`Exact` 要求上下界同一时刻。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭时间精度质量枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeQuality {
     /// 调用方声明为同一精确时刻。
@@ -25,6 +29,10 @@ pub enum TimeQuality {
 }
 
 /// 截止点相对可用时刻的三态判断。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "三态封闭时间可见性判定枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeDecision {
     /// 按已接受输入判定为不晚于截止点可用。
@@ -46,6 +54,10 @@ pub struct TimeBounds<'a> {
 
 impl<'a> TimeBounds<'a> {
     /// 检查区间顺序与质量声明，不证明原始证据真实。
+    ///
+    /// # Errors
+    ///
+    /// 当引用为空或超限、上下界倒置或 `Exact` 质量上下界不等时返回 [`PitError`]。
     pub fn try_new(
         lower: Option<UnixTimeNs>,
         upper: Option<UnixTimeNs>,
@@ -113,6 +125,10 @@ pub struct EvidenceProofRef<'a> {
 
 impl<'a> EvidenceProofRef<'a> {
     /// 构造一个指向外部验收记录的结构引用；本库不登记、不验收、不核验被指向的记录。任意字符串不自动构成可信证明。
+    ///
+    /// # Errors
+    ///
+    /// 当任意引用字段为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         evidence_id: &'a str,
         schema_version: &'a str,
@@ -163,6 +179,10 @@ pub struct SourceVisibilityEvidenceRef<'a> {
 
 impl<'a> SourceVisibilityEvidenceRef<'a> {
     /// 将来源作用域、版本内容及发布界限绑定在一条证据上。
+    ///
+    /// # Errors
+    ///
+    /// 当 `source_scope` 为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         version: FactVersionIdRef<'a>,
         source_scope: &'a str,
@@ -208,6 +228,10 @@ pub struct ReceiptEvidenceRef<'a> {
 
 impl<'a> ReceiptEvidenceRef<'a> {
     /// 绑定接收边界、代次、独立事件身份与版本。
+    ///
+    /// # Errors
+    ///
+    /// 当任意标识字段为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         version: FactVersionIdRef<'a>,
         receiver_boundary: &'a str,
@@ -270,7 +294,14 @@ pub struct SystemVisibilityEvidenceRef<'a> {
 
 impl<'a> SystemVisibilityEvidenceRef<'a> {
     /// 绑定消费边界、日志代次、接收引用、游标与可读时间。
-    #[allow(clippy::too_many_arguments)]
+    ///
+    /// # Errors
+    ///
+    /// 当任意标识字段为空或超出 `limits` 字节上限时返回 [`PitError`]。
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "冻结的公开构造器签名，参数对应规范必需字段"
+    )]
     pub fn try_new(
         version: FactVersionIdRef<'a>,
         consumer_boundary: &'a str,
@@ -355,6 +386,10 @@ pub struct DatasetSnapshotRef<'a> {
 
 impl<'a> DatasetSnapshotRef<'a> {
     /// 检查快照身份及不可变清单引用。
+    ///
+    /// # Errors
+    ///
+    /// 当任意引用字段为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         id: &'a str,
         manifest_ref: &'a str,
@@ -391,6 +426,10 @@ pub struct CutPartitionRef<'a> {
 
 impl<'a> CutPartitionRef<'a> {
     /// 构造具名分区的历史可读前沿。
+    ///
+    /// # Errors
+    ///
+    /// 当分区名或日志代次为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         partition: &'a str,
         log_epoch: &'a str,
@@ -433,7 +472,14 @@ pub struct SystemKnowledgeCutRef<'a> {
 
 impl<'a> SystemKnowledgeCutRef<'a> {
     /// 检查切片各作用域、引用字段、分区唯一性及资源界限。
-    #[allow(clippy::too_many_arguments)]
+    ///
+    /// # Errors
+    ///
+    /// 当分区数或工作内存超限、分区重复或代次不一致、或引用字段非法时返回 [`PitError`]。
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "冻结的公开构造器签名，参数对应规范必需字段"
+    )]
     pub fn try_new(
         boundary_id: &'a str,
         boundary_epoch: &'a str,
@@ -519,6 +565,10 @@ impl<'a> SystemKnowledgeCutRef<'a> {
         self.evidence_snapshot_ref
     }
     /// 判断事件是否属于同一边界、代次、分区及截止点的历史可读集合。
+    ///
+    /// # Errors
+    ///
+    /// 当事件或查询边界、代次、截止点与当前切片不匹配时返回 [`PitError::UnprovenSystemCut`]。
     pub fn contains(
         self,
         event: SystemVisibilityEvidenceRef<'_>,

@@ -102,7 +102,11 @@ fn sample(revisions: usize) -> Result<u128, Box<dyn Error>> {
                 operation: RevisionOperation::Upsert,
                 payload_ref: Some(payload),
                 source_temporal: temporal.source_roles(),
-                revision_order: RevisionOrderRef::sequence("order", ordinal as u64, &limits)?,
+                revision_order: RevisionOrderRef::sequence(
+                    "order",
+                    u64::try_from(ordinal)?,
+                    &limits,
+                )?,
                 source_evidence: Some(evidence),
                 receipts: &[],
                 system_evidence: &[],
@@ -127,7 +131,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             *elapsed = sample(revisions)?;
         }
         samples.sort_unstable();
-        println!("修订数={revisions} 中位耗时={}ns", samples[2]);
+        #[expect(clippy::print_stdout, reason = "基准测试需要向标准输出打印耗时结果")]
+        {
+            println!("修订数={revisions} 中位耗时={}ns", samples[2]);
+        }
     }
     Ok(())
 }

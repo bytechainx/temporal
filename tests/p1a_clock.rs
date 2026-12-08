@@ -1,5 +1,5 @@
 //! P1-A / 22.3：SystemTime 与时钟的 10 个场景。
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant, UNIX_EPOCH};
@@ -53,7 +53,7 @@ impl ManualMonotonicClock {
 
     fn advance(&self, delta: i128) -> Result<(), TimeError> {
         let mut elapsed = self.elapsed.lock().unwrap();
-        let next = elapsed.as_nanos() as i128 + delta;
+        let next = i128::try_from(elapsed.as_nanos()).map_err(|_| TimeError::Overflow)? + delta;
         if next < 0 {
             return Err(TimeError::InvalidOrder);
         }

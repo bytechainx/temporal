@@ -1,5 +1,4 @@
 //! P1-A / 22.2：数值基础与算术的 10 个场景。
-#![allow(clippy::unwrap_used)]
 
 use std::time::Duration;
 

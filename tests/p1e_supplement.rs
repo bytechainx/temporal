@@ -3,7 +3,7 @@
 //! 本文件只覆盖 `spec.md` §33.2/§33.6/§33.7 中 Owner 仅为 `temporal` 的 7 项；
 //! 混合 Owner（TP-T124 等）与消费方 Owner 项在 P2/P3 拆分。
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use std::time::Duration;
 
@@ -27,12 +27,10 @@ fn limits() -> ResourceLimits {
     ResourceLimits::try_new(128, 16, 8, 128, 16, 32, 32, 16, 65536).unwrap()
 }
 
-/// 构造 `FactVersionRef`；`sampled` 为真时用 `SampledObservation` profile
-/// 且来源发布阶段显式不适用（`source_evidence=None`）。
-fn version_with_profile(
+/// 构造 `SampledObservation` profile 的 `FactVersionRef`，来源发布阶段显式不适用（`source_evidence=None`）。
+fn sampled_version(
     key: &'static [u8],
     revision: &'static [u8],
-    sampled: bool,
     limits: &ResourceLimits,
 ) -> FactVersionRef<'static> {
     let key_ref = FactKeyRef::try_new(key, limits).unwrap();
@@ -49,11 +47,7 @@ fn version_with_profile(
         revision_time: TimeField::Unknown,
         effective_time: TimeField::Unknown,
     };
-    let profile = if sampled {
-        TemporalProfile::SampledObservation
-    } else {
-        TemporalProfile::PublishedObservation
-    };
+    let profile = TemporalProfile::SampledObservation;
     let temporal = Box::leak(Box::new(draft.validate(profile).unwrap()));
     FactVersionRef::try_new(
         FactVersionParts {
@@ -65,12 +59,8 @@ fn version_with_profile(
             )
             .unwrap(),
             profile,
-            source_release: if sampled {
-                SourceReleaseRequirement::NotApplicable {
-                    authority_profile_contract_ref: "sampled-local-v1",
-                }
-            } else {
-                SourceReleaseRequirement::Required
+            source_release: SourceReleaseRequirement::NotApplicable {
+                authority_profile_contract_ref: "sampled-local-v1",
             },
             identity,
             input_provenance_ref: "provenance1",
@@ -109,7 +99,7 @@ fn tp_t121_absolute_window_half_open_boundary() {
     assert_eq!(window.start().as_unix_nanos(), 0);
     assert_eq!(window.end_exclusive().as_unix_nanos(), 60_000_000_000);
     // 跨度与端点一致。
-    assert_eq!(window.duration(), Duration::from_nanos(60_000_000_000));
+    assert_eq!(window.duration(), Duration::from_secs(60));
 }
 
 // ── TP-T122 窗口交集与邻接 ───────────────────────────────────
@@ -154,10 +144,10 @@ fn tp_t123_window_full_domain_span() {
     let neg_to_pos = AbsoluteTimeRange::try_new(UnixTimeNs::MIN, time(0)).unwrap();
     assert_eq!(
         neg_to_pos.duration(),
-        Duration::from_nanos((UnixTimeNs::MIN.as_unix_nanos() as i128).unsigned_abs() as u64)
+        Duration::from_nanos(UnixTimeNs::MIN.as_unix_nanos().unsigned_abs())
     );
     // 跨度不超过 u64::MAX。
-    assert!(full.duration().as_nanos() <= u64::MAX as u128);
+    assert!(full.duration().as_nanos() <= u128::from(u64::MAX));
 }
 
 // ── TP-T125 非法窗口 ─────────────────────────────────────────
@@ -193,7 +183,7 @@ fn tp_t125_illegal_window_rejected_without_saturation() {
 
 #[test]
 fn tp_t126_sampled_observation_without_source_time() {
-    let sampled = version_with_profile(b"t126", b"v1", true, &limits());
+    let sampled = sampled_version(b"t126", b"v1", &limits());
     assert_eq!(sampled.profile(), TemporalProfile::SampledObservation);
     // 结构可校验：无源时间字段的版本仍可构造并被选择器读取。
     let keys = [sampled.identity().fact_key()];
@@ -310,6 +300,15 @@ fn tp_t164_pure_logic_does_not_wait_or_read_now() {
 
 #[test]
 fn tp_t177_independent_external_consumption() {
+    // 公开 API 可从根路径引用（编译期证据）。
+    fn _public_api_surface(
+        _t: UnixTimeNs,
+        _w: AbsoluteTimeRange,
+        _p: ObservationPeriod,
+        _d: TemporalDraft,
+    ) -> Result<TemporalError, TemporalError> {
+        Err(TemporalError::MissingRequiredRole)
+    }
     // 只检出 temporal：父 workspace / 内部 testkit / configx / gRPC 依赖不存在。
     let manifest = include_str!("../Cargo.toml");
     let deps = manifest
@@ -350,15 +349,6 @@ fn tp_t177_independent_external_consumption() {
     let _: UnixTimeNs = value;
     let reparsed = UnixTimeNs::from_unix_nanos(42);
     assert_eq!(value, reparsed);
-    // 公开 API 可从根路径引用（编译期证据）。
-    fn _public_api_surface(
-        _t: UnixTimeNs,
-        _w: AbsoluteTimeRange,
-        _p: ObservationPeriod,
-        _d: TemporalDraft,
-    ) -> Result<TemporalError, TemporalError> {
-        Err(TemporalError::MissingRequiredRole)
-    }
     // 无内部模块对外暴露。
     let lib = include_str!("../src/lib.rs");
     assert!(

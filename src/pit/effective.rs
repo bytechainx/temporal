@@ -9,6 +9,10 @@ use crate::revision::FactKeyRef;
 use crate::unix_time::UnixTimeNs;
 
 /// 同一状态键在一个时刻最多有一个存活断言。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "封闭状态策略枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatePolicy {
     /// 同一状态键与业务时刻只允许一个存活断言。
@@ -40,7 +44,14 @@ pub struct EffectiveStateInputRef<'a> {
 }
 
 /// 已知时刻与业务有效时刻双维度的状态结果。
-#[allow(clippy::large_enum_variant)] // 保留无堆分配的决策安全结果；输入规模由策略界限约束。
+#[expect(
+    clippy::large_enum_variant,
+    reason = "保留无堆分配的决策安全结果；输入规模由策略界限约束"
+)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭有效状态结果枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy)]
 pub enum EffectiveStateResult<'a> {
     /// 当前时刻没有已知且有效的状态断言。
@@ -70,6 +81,10 @@ pub enum EffectiveStateResult<'a> {
 }
 
 /// 在严格 PIT 选择后计算给定业务时刻的状态。
+///
+/// # Errors
+///
+/// 当查询上下文或断言映射不匹配、资源超限、PIT 选版失败或存在冲突的存活状态断言时返回 [`PitError`]。
 pub fn select_effective_state_as_of<'a>(
     input: EffectiveStateInputRef<'a>,
     context: AsOfContext<'a>,

@@ -1,4 +1,5 @@
-#![allow(clippy::unwrap_used)]
+//! 业务有效区间状态选择合同测试。
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use temporal::{
     AsOfContext, AsOfContextParts, CandidateCoverageRef, CoverageState, DatasetSnapshotRef,

@@ -5,6 +5,10 @@ use crate::{TimeError, UnixTimeNs};
 /// 读取可回退的墙钟时间。
 pub trait WallClock: Send + Sync {
     /// 采样当前墙钟时刻。
+    ///
+    /// # Errors
+    ///
+    /// 当底层时钟源不可用或时间超出 [`UnixTimeNs`] 可表示范围时返回 [`TimeError`]。
     fn now(&self) -> Result<UnixTimeNs, TimeError>;
 }
 

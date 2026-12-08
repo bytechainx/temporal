@@ -1,5 +1,5 @@
 //! P1-A / 22.1：独立性与公开 API 的 10 个场景。
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use static_assertions::{assert_impl_all, assert_not_impl_any};
 use std::hash::Hash;
@@ -115,14 +115,14 @@ fn tp_t008_internal_modules_are_private() {
 
 #[test]
 fn tp_t009_non_exhaustive_enums_require_wildcard() {
-    assert!(ERROR.contains("#[non_exhaustive]"));
-    assert!(PRECISION.contains("#[non_exhaustive]"));
     fn classify(error: TimeError) -> u8 {
         match error {
             TimeError::Overflow => 1,
             _ => 0,
         }
     }
+    assert!(ERROR.contains("#[non_exhaustive]"));
+    assert!(PRECISION.contains("#[non_exhaustive]"));
     assert_eq!(classify(TimeError::Overflow), 1);
     let policy = PrecisionLossPolicy::Reject;
     assert_eq!(policy, PrecisionLossPolicy::Reject);

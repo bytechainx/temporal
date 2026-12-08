@@ -1,5 +1,4 @@
 //! P1-B / 22.5：精度、量化与投影的 10 个场景。
-#![allow(clippy::unwrap_used)]
 
 use temporal::{
     PrecisionError, PrecisionLossPolicy, TimePrecision, TimeStorageCapabilities, quantize_unix_ns,

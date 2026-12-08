@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+//! `UnixTimeNs` 基础数值与系统时间转换合同测试。
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -118,7 +118,7 @@ fn 系统时间转换严格无损() {
             Ok(UnixTimeNs::from_unix_nanos(-1_000_000_000))
         );
     }
-    if let Some(too_late) = UNIX_EPOCH.checked_add(Duration::from_secs(i64::MAX as u64)) {
+    if let Some(too_late) = UNIX_EPOCH.checked_add(Duration::from_secs(i64::MAX.cast_unsigned())) {
         assert_eq!(
             UnixTimeNs::try_from_system_time(too_late),
             Err(TimeError::SystemTimeOutOfRange)

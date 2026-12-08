@@ -1,3 +1,5 @@
+//! 可见性时间界限与系统知识切片合同测试。
+
 use temporal::{
     CutPartitionRef, DigestRef, EvidenceAcceptance, EvidenceProofRef, FactKeyRef, FactVersionIdRef,
     PitError, ResourceLimits, RevisionIdRef, SystemKnowledgeCutRef, SystemVisibilityEvidenceRef,
@@ -13,6 +15,10 @@ fn time(value: i64) -> UnixTimeNs {
 }
 
 #[test]
+#[expect(
+    clippy::panic_in_result_fn,
+    reason = "集成测试返回 Result 以使用 ? 传播构造错误，同时通过断言验证合同"
+)]
 fn 界限不能冒充精确证据() -> Result<(), Box<dyn std::error::Error>> {
     let limits = limits()?;
     let bounded = TimeBounds::try_new(
@@ -62,6 +68,10 @@ fn 界限不能冒充精确证据() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
+#[expect(
+    clippy::panic_in_result_fn,
+    reason = "集成测试返回 Result 以使用 ? 传播构造错误，同时通过断言验证合同"
+)]
 fn 历史切片必须同时匹配边界代次分区和截止点() -> Result<(), Box<dyn std::error::Error>> {
     let limits = limits()?;
     let key = FactKeyRef::try_new(b"fact", &limits)?;

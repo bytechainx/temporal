@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+//! 六角色时间模型 profile 校验合同测试。
 
 use temporal::{
     EffectiveInterval, ObservationTime, TemporalDraft, TemporalError, TemporalProfile, TimeField,

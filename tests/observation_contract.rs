@@ -1,4 +1,5 @@
-#![allow(clippy::unwrap_used)]
+//! 民用日期、观测期间与半开时间区间合同测试。
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use std::time::Duration;
 

@@ -1,4 +1,8 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "集成测试允许断言式 unwrap/expect"
+)]
 //! 类型统一 Wave 1 一致性测试：`CivilDate` Display/FromStr、`UnixTimeNs` 显式精确/floor 转换与 `precision` 强类型包装。
 
 use std::str::FromStr;

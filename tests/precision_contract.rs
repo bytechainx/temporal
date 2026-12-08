@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+//! 时间精度换算与存储投影合同测试。
 
 use temporal::{
     PrecisionError, PrecisionLossPolicy, TimePrecision, TimeStorageCapabilities, quantize_unix_ns,

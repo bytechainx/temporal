@@ -19,20 +19,27 @@ fn label(value: &str, max: usize) -> Result<&str, PitError> {
 /// 单次严格查询的显式资源上限。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResourceLimits {
-    max_identity_bytes: usize,
-    max_evidence_per_version: usize,
-    max_partitions: usize,
-    max_candidates: usize,
-    max_facts: usize,
-    max_versions_per_fact: usize,
-    max_chain_depth: usize,
-    max_diagnostics: usize,
-    max_working_bytes: usize,
+    identity_bytes: usize,
+    evidence_per_version: usize,
+    partitions: usize,
+    candidates: usize,
+    facts: usize,
+    versions_per_fact: usize,
+    chain_depth: usize,
+    diagnostics: usize,
+    working_bytes: usize,
 }
 
 impl ResourceLimits {
     /// 所有界限必须为正，调用方需在策略中固定其值。
-    #[allow(clippy::too_many_arguments)]
+    ///
+    /// # Errors
+    ///
+    /// 当任意上限为 0 时返回 [`PitError::LimitExceeded`]。
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "冻结的公开构造器签名，参数对应九项显式资源上限"
+    )]
     pub fn try_new(
         max_identity_bytes: usize,
         max_evidence_per_version: usize,
@@ -60,56 +67,60 @@ impl ResourceLimits {
             return Err(PitError::LimitExceeded);
         }
         Ok(Self {
-            max_identity_bytes,
-            max_evidence_per_version,
-            max_partitions,
-            max_candidates,
-            max_facts,
-            max_versions_per_fact,
-            max_chain_depth,
-            max_diagnostics,
-            max_working_bytes,
+            identity_bytes: max_identity_bytes,
+            evidence_per_version: max_evidence_per_version,
+            partitions: max_partitions,
+            candidates: max_candidates,
+            facts: max_facts,
+            versions_per_fact: max_versions_per_fact,
+            chain_depth: max_chain_depth,
+            diagnostics: max_diagnostics,
+            working_bytes: max_working_bytes,
         })
     }
     /// 单个身份或引用的最大字节数。
     pub const fn max_identity_bytes(self) -> usize {
-        self.max_identity_bytes
+        self.identity_bytes
     }
     /// 单版本每类证据的最大条数。
     pub const fn max_evidence_per_version(self) -> usize {
-        self.max_evidence_per_version
+        self.evidence_per_version
     }
     /// 历史切片最多包含的分区数。
     pub const fn max_partitions(self) -> usize {
-        self.max_partitions
+        self.partitions
     }
     /// 单次查询最多评估的版本数。
     pub const fn max_candidates(self) -> usize {
-        self.max_candidates
+        self.candidates
     }
     /// 单次查询最多评估的完整事实键数。
     pub const fn max_facts(self) -> usize {
-        self.max_facts
+        self.facts
     }
     /// 单个完整事实最多评估的版本数。
     pub const fn max_versions_per_fact(self) -> usize {
-        self.max_versions_per_fact
+        self.versions_per_fact
     }
     /// 单一修订链允许检查的最大深度。
     pub const fn max_chain_depth(self) -> usize {
-        self.max_chain_depth
+        self.chain_depth
     }
     /// 管理诊断最多包含的条目数。
     pub const fn max_diagnostics(self) -> usize {
-        self.max_diagnostics
+        self.diagnostics
     }
     /// 单次查询显式允许的工作内存字节数。
     pub const fn max_working_bytes(self) -> usize {
-        self.max_working_bytes
+        self.working_bytes
     }
 }
 
 /// 来源历史知识或真实消费边界的历史知识。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭历史知识口径枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KnowledgeBasis {
     /// 来源面向声明受众的历史发布知识。
@@ -119,6 +130,10 @@ pub enum KnowledgeBasis {
 }
 
 /// 时间界限接受方式。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭证据时间界限接受策略枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EvidenceAcceptance {
     /// 只接受上下界同一时刻的声明。
@@ -128,6 +143,10 @@ pub enum EvidenceAcceptance {
 }
 
 /// 查询范围：单事实或完整事实集合。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭查询输出范围枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputScope {
     /// 单个完整事实键。
@@ -137,6 +156,10 @@ pub enum OutputScope {
 }
 
 /// 本版允许的修订权威顺序模式。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭修订权威顺序策略枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RevisionOrderPolicy {
     /// 来源认可的序号顺序。
@@ -158,6 +181,10 @@ pub struct QueryPolicy<'a> {
 
 impl<'a> QueryPolicy<'a> {
     /// 固定 profile、证据模式、顺序模式、输出范围和全部资源上限。
+    ///
+    /// # Errors
+    ///
+    /// 当 `policy_ref` 为空或超出 `limits` 字节上限时返回 [`PitError`]。
     pub fn try_new(
         profile: TemporalProfile,
         evidence_acceptance: EvidenceAcceptance,
@@ -236,6 +263,10 @@ pub struct AsOfContext<'a>(AsOfContextParts<'a>);
 
 impl<'a> AsOfContext<'a> {
     /// 校验模式所需边界、快照、cut 和全部合同引用。
+    ///
+    /// # Errors
+    ///
+    /// 当模式必需字段缺失或冲突、切片未证明或引用超出资源上限时返回 [`PitError`]。
     pub fn try_new(parts: AsOfContextParts<'a>) -> Result<Self, PitError> {
         let max = parts.policy.limits.max_identity_bytes();
         label(parts.authority_scope, max)?;
@@ -350,6 +381,10 @@ impl<'a> AsOfContext<'a> {
 }
 
 /// 输入候选是否已由外部适配器声明完整枚举。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "二态封闭候选覆盖状态枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverageState {
     /// 适配器声明的完整覆盖。
@@ -374,7 +409,14 @@ pub struct CandidateCoverageRef<'a> {
 
 impl<'a> CandidateCoverageRef<'a> {
     /// 校验覆盖作用域、键唯一性和外部验收记录引用。
-    #[allow(clippy::too_many_arguments)]
+    ///
+    /// # Errors
+    ///
+    /// 当事实键数量或工作内存超限、事实键重复或引用字段非法时返回 [`PitError`]。
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "冻结的公开构造器签名，参数对应规范必需字段"
+    )]
     pub fn try_new(
         authority_scope: &'a str,
         fact_keys: &'a [FactKeyRef<'a>],
@@ -455,6 +497,10 @@ impl<'a> CandidateCoverageRef<'a> {
         self.acceptance_ref
     }
     /// 在每次调用时重新验证覆盖与本次查询绑定。
+    ///
+    /// # Errors
+    ///
+    /// 当覆盖状态未完整或覆盖与查询上下文绑定不一致时返回 [`PitError`]。
     pub fn validate_for(self, context: AsOfContext<'_>) -> Result<(), PitError> {
         if self.state != CoverageState::Complete {
             return Err(PitError::IncompleteCandidateSet);

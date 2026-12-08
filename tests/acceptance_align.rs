@@ -3,7 +3,7 @@
 //! 每组只写本文件负责的新场景；已在 `pit_contract.rs` / `effective_contract.rs` /
 //! `p1b_revision.rs` 中被行为覆盖的 ID（T061/T065/T081/T082/T083/T071/T072/T084/
 //! T092/T093/T096/T097 等）在此不重复，仅在注释中登记。
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use static_assertions::assert_impl_all;
 
@@ -169,7 +169,6 @@ fn version_bounds(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn version_bounds_at(
     key: &'static [u8],
     revision: &'static [u8],
@@ -313,7 +312,7 @@ fn system_context(at: i64, frontier: u64) -> AsOfContext<'static> {
 }
 
 fn system_version(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receiver_epoch: &'static str,
     receipt_at: i64,
 ) -> FactVersionRef<'static> {
@@ -390,7 +389,7 @@ fn system_version(
 }
 
 fn with_order(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     order: RevisionOrderRef<'static>,
     source_evidence: Option<SourceVisibilityEvidenceRef<'static>>,
 ) -> FactVersionRef<'static> {
@@ -416,7 +415,7 @@ fn with_order(
 }
 
 fn with_system_evidence(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receipts: &'static [ReceiptEvidenceRef<'static>],
     events: &'static [SystemVisibilityEvidenceRef<'static>],
     limits: &ResourceLimits,
@@ -441,27 +440,27 @@ fn with_system_evidence(
     )
 }
 
-fn selected_revision<'a>(outcome: FactOutcome<'a>) -> Option<&'a [u8]> {
+fn selected_revision<'a>(outcome: &FactOutcome<'a>) -> Option<&'a [u8]> {
     selected_identity(outcome).map(|id| id.revision_id().as_bytes())
 }
 
 /// 选中结果的版本身份引用；用于比较两侧身份而不合并。
-fn selected_identity<'a>(outcome: FactOutcome<'a>) -> Option<FactVersionIdRef<'a>> {
+fn selected_identity<'a>(outcome: &FactOutcome<'a>) -> Option<FactVersionIdRef<'a>> {
     match outcome {
         FactOutcome::Selected { version, .. } | FactOutcome::Withdrawn { version, .. } => {
-            Some(version)
+            Some(*version)
         }
-        _ => None,
+        FactOutcome::NoVisibleVersion { .. } => None,
     }
 }
 
 /// 左侧身份（供 TP-T105 join 对照）。
-fn left_selected_identity<'a>(outcome: FactOutcome<'a>) -> Option<FactVersionIdRef<'a>> {
+fn left_selected_identity<'a>(outcome: &FactOutcome<'a>) -> Option<FactVersionIdRef<'a>> {
     selected_identity(outcome)
 }
 
 /// 右侧身份（供 TP-T105 join 对照）。
-fn right_selected_identity<'a>(outcome: FactOutcome<'a>) -> Option<FactVersionIdRef<'a>> {
+fn right_selected_identity<'a>(outcome: &FactOutcome<'a>) -> Option<FactVersionIdRef<'a>> {
     selected_identity(outcome)
 }
 
@@ -554,7 +553,7 @@ fn tp_t066_conservative_upper_bound_vs_exact_only() {
 fn tp_t067_scheduled_release_only_is_unproven() {
     // 只有已知发布日期（publication_time=20），没有实际发布证明（source_evidence=None）。
     let base = version(b"t067", b"v1", 1, 20, RevisionOperation::Upsert);
-    let scheduled = with_order(base, base.revision_order(), None);
+    let scheduled = with_order(&base, base.revision_order(), None);
     assert!(matches!(
         evaluate_visibility(
             scheduled,
@@ -599,7 +598,7 @@ fn tp_t069_source_backfill_rebuilds_but_not_fake_system_receipt() {
     );
     // 来源模式下，伪造的系统 receipt 不充当发布证明：未来发布仍不可见。
     let base = version(b"t069", b"v2", 2, 30, RevisionOperation::Upsert);
-    let forged = system_version(base, "rx1", 20); // 伪造系统接收
+    let forged = system_version(&base, "rx1", 20); // 伪造系统接收
     assert!(matches!(
         evaluate_visibility(
             forged,
@@ -627,7 +626,7 @@ fn tp_t070_evidence_scope_or_binding_mismatch_never_visible() {
         &limits(),
     )
     .unwrap();
-    let rebound = with_order(base, base.revision_order(), Some(foreign));
+    let rebound = with_order(&base, base.revision_order(), Some(foreign));
     assert!(matches!(
         evaluate_visibility(
             rebound,
@@ -640,7 +639,7 @@ fn tp_t070_evidence_scope_or_binding_mismatch_never_visible() {
         Err(PitError::EvidenceMismatch)
     ));
     // 缺绑定（source_evidence=None）：Indeterminate，不 Visible。
-    let missing = with_order(base, base.revision_order(), None);
+    let missing = with_order(&base, base.revision_order(), None);
     assert!(matches!(
         evaluate_visibility(
             missing,
@@ -661,7 +660,7 @@ fn tp_t070_evidence_scope_or_binding_mismatch_never_visible() {
 fn tp_t073_future_commit_with_old_wall_clock_excluded() {
     // 事件可用时间（16）早于 T（20），但 cursor 2 超出 cut frontier 1。
     let base = version(b"t073", b"v1", 1, 10, RevisionOperation::Upsert);
-    let first = system_version(base, "rx1", 15);
+    let first = system_version(&base, "rx1", 15);
     let proof = first.system_evidence()[0].proof();
     let event_bounds = TimeBounds::try_new(
         Some(time(16)),
@@ -686,7 +685,7 @@ fn tp_t073_future_commit_with_old_wall_clock_excluded() {
         &limits(),
     )
     .unwrap()]));
-    let beyond = with_system_evidence(base, first.receipts(), events, &limits()).unwrap();
+    let beyond = with_system_evidence(&base, first.receipts(), events, &limits()).unwrap();
     assert!(matches!(
         evaluate_visibility(beyond, system_context(20, 1)).unwrap(),
         VisibilityDecision::NotVisible(DecisionReason::OutsideSystemCut)
@@ -697,7 +696,7 @@ fn tp_t073_future_commit_with_old_wall_clock_excluded() {
 fn tp_t074_boundary_isolation_no_shared_available_at() {
     // 版本绑定 consumer1；consumer2 上下文因边界不匹配而不可见。
     let base = version(b"t074", b"v1", 1, 10, RevisionOperation::Upsert);
-    let sys = system_version(base, "rx1", 15);
+    let sys = system_version(&base, "rx1", 15);
     assert!(matches!(
         evaluate_visibility(sys, system_context(20, 1)).unwrap(),
         VisibilityDecision::Visible
@@ -757,7 +756,7 @@ fn tp_t074_boundary_isolation_no_shared_available_at() {
 fn tp_t075_log_epoch_isolation_no_cross_epoch_ordinal_compare() {
     // 同分区名不同 epoch 的事件不在同一 cut 内比较。
     let base = version(b"t075", b"v1", 1, 10, RevisionOperation::Upsert);
-    let first = system_version(base, "rx1", 15);
+    let first = system_version(&base, "rx1", 15);
     // 第二个事件位于不同日志代次（log_epoch="log2"），但同分区 part1。
     let proof = first.system_evidence()[0].proof();
     let event_bounds = TimeBounds::try_new(
@@ -783,7 +782,7 @@ fn tp_t075_log_epoch_isolation_no_cross_epoch_ordinal_compare() {
         &limits(),
     )
     .unwrap()]));
-    let other_epoch = with_system_evidence(base, first.receipts(), events, &limits()).unwrap();
+    let other_epoch = with_system_evidence(&base, first.receipts(), events, &limits()).unwrap();
     // Owner 裁决 R2：cut 的 boundary_epoch 是 log1；log2 事件不在该覆盖声明内，
     // 成员关系未证明 → Indeterminate，不得据此给出确定结论（WP-01）。
     assert!(matches!(
@@ -796,7 +795,7 @@ fn tp_t075_log_epoch_isolation_no_cross_epoch_ordinal_compare() {
 fn tp_t076_multi_partition_cut_needs_completeness_proof() {
     // 系统模式 cut 只含 part1；候选事件在 part2 → 该事实不可见。
     let base = version(b"t076", b"v1", 1, 10, RevisionOperation::Upsert);
-    let first = system_version(base, "rx1", 15);
+    let first = system_version(&base, "rx1", 15);
     let proof = first.system_evidence()[0].proof();
     let event_bounds = TimeBounds::try_new(
         Some(time(16)),
@@ -821,7 +820,7 @@ fn tp_t076_multi_partition_cut_needs_completeness_proof() {
         &limits(),
     )
     .unwrap()]));
-    let part2 = with_system_evidence(base, first.receipts(), events, &limits()).unwrap();
+    let part2 = with_system_evidence(&base, first.receipts(), events, &limits()).unwrap();
     // Owner 裁决 R2：cut 只声明 part1，part2 事件的成员关系未证明 → Indeterminate。
     assert!(matches!(
         evaluate_visibility(part2, system_context(20, 1)).unwrap(),
@@ -852,7 +851,7 @@ fn tp_t076_multi_partition_cut_needs_completeness_proof() {
 fn tp_t077_transaction_start_recorded_before_but_commit_after() {
     // recorded/available 时间（16）早于 T（20），但实际提交（receipt_at=30）晚于 T。
     let base = version(b"t077", b"v1", 1, 10, RevisionOperation::Upsert);
-    let late_commit = system_version(base, "rx1", 30);
+    let late_commit = system_version(&base, "rx1", 30);
     // 不可仅凭早的 now 字段证明可见：receipt 未按 cutoff 证明 → 不 Visible。
     assert!(matches!(
         evaluate_visibility(late_commit, system_context(20, 1)).unwrap(),
@@ -865,7 +864,7 @@ fn tp_t078_streaming_boundary_before_persistence_is_judged_by_boundary() {
     // 真实可消费日志证据（receipt 15、event 16，均在 cutoff 20 内）即判定可见；
     // 不附加任何「DB 已持久化」完成条件。
     let base = version(b"t078", b"v1", 1, 10, RevisionOperation::Upsert);
-    let streamed = system_version(base, "rx1", 15);
+    let streamed = system_version(&base, "rx1", 15);
     assert!(matches!(
         evaluate_visibility(streamed, system_context(20, 1)).unwrap(),
         VisibilityDecision::Visible
@@ -952,7 +951,7 @@ fn tp_t086_legal_input_permutation_keeps_consistent_order() {
         let order: Vec<&[u8]> = result
             .outcomes
             .iter()
-            .map(|o| selected_revision(*o).unwrap())
+            .map(|o| selected_revision(o).unwrap())
             .collect();
         assert_eq!(
             order,
@@ -961,9 +960,9 @@ fn tp_t086_legal_input_permutation_keeps_consistent_order() {
         let keys_order: Vec<&[u8]> = result
             .outcomes
             .iter()
-            .map(|o| match o {
-                FactOutcome::Selected { version, .. } => version.fact_key().as_bytes(),
-                _ => unreachable!(),
+            .filter_map(|o| match o {
+                FactOutcome::Selected { version, .. } => Some(version.fact_key().as_bytes()),
+                FactOutcome::Withdrawn { .. } | FactOutcome::NoVisibleVersion { .. } => None,
             })
             .collect();
         assert_eq!(
@@ -980,7 +979,7 @@ fn tp_t088_chain_cannot_peek_future_supersedes_edge() {
     let v2 = version(b"t088", b"v2", 2, 30, RevisionOperation::Upsert);
     let digest = DigestRef::try_new("sha256-v1", b"t088-chain", &limits()).unwrap();
     let root = with_order(
-        v1,
+        &v1,
         RevisionOrderRef::LinearSupersedes {
             predecessor: None,
             chain_digest: digest,
@@ -988,7 +987,7 @@ fn tp_t088_chain_cannot_peek_future_supersedes_edge() {
         v1.source_evidence(),
     );
     let child = with_order(
-        v2,
+        &v2,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(v1.identity().revision_id()),
             chain_digest: digest,
@@ -1004,7 +1003,7 @@ fn tp_t088_chain_cannot_peek_future_supersedes_edge() {
         chain_context(20),
     )
     .unwrap();
-    assert_eq!(selected_revision(outcome), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&outcome), Some(b"v1".as_slice()));
 }
 
 #[test]
@@ -1034,9 +1033,9 @@ fn tp_t090_facts_are_not_latest_observation() {
     let mut selected: Vec<&[u8]> = result
         .outcomes
         .iter()
-        .map(|o| match o {
-            FactOutcome::Selected { version, .. } => version.fact_key().as_bytes(),
-            _ => unreachable!(),
+        .filter_map(|o| match o {
+            FactOutcome::Selected { version, .. } => Some(version.fact_key().as_bytes()),
+            FactOutcome::Withdrawn { .. } | FactOutcome::NoVisibleVersion { .. } => None,
         })
         .collect();
     selected.sort();
@@ -1228,7 +1227,7 @@ fn tp_t098_future_announcement_does_not_truncate_history() {
         snapshot,
     );
     // future 公告的 release 晚于截止（未来），不可见；其有效区间不提前截断 old。
-    let future = Box::leak(Box::new(with_effective_interval(future, 40, &limits)));
+    let future = Box::leak(Box::new(with_effective_interval(&future, 40, &limits)));
     let keys = [old.identity().fact_key()];
     let cov = CandidateCoverageRef::try_new(
         "authority1",
@@ -1375,7 +1374,7 @@ fn tp_t100_predicted_future_observation_not_auto_leaked() {
 fn tp_t101_derived_lower_bound_rejects_unavailable_input() {
     let base = version(b"t101", b"v1", 1, 10, RevisionOperation::Upsert);
     // 输入证据缺失或未按截止证明：任何后续使用都落在 Indeterminate。
-    let unproven = with_order(base, base.revision_order(), None);
+    let unproven = with_order(&base, base.revision_order(), None);
     let ctx = context(
         20,
         OutputScope::SingleFact,
@@ -1447,7 +1446,7 @@ fn tp_t102_completion_time_lower_bound_not_consumable() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(selected), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&selected), Some(b"v1".as_slice()));
     let _ = completion_ctx;
 }
 
@@ -1456,7 +1455,7 @@ fn tp_t102_completion_time_lower_bound_not_consumable() {
 fn tp_t103_today_recompute_rejects_actual_execution_forgery() {
     // 来源证据可证明历史发布，但不能伪造「系统 receipt」。
     let sept = version(b"t103", b"v1", 1, 10, RevisionOperation::Upsert);
-    let forged = system_version(sept, "rx1", 20);
+    let forged = system_version(&sept, "rx1", 20);
     let ctx = context(
         20,
         OutputScope::SingleFact,
@@ -1469,7 +1468,7 @@ fn tp_t103_today_recompute_rejects_actual_execution_forgery() {
     ));
     // 系统模式下：无系统证据的候选不因来源发布而自动可见（crate 不把
     // source 证据冒充为系统可用性）。
-    let no_system_evidence = with_order(sept, sept.revision_order(), None);
+    let no_system_evidence = with_order(&sept, sept.revision_order(), None);
     let sys = system_context(20, 1);
     assert!(!matches!(
         evaluate_visibility(no_system_evidence, sys).unwrap(),
@@ -1506,7 +1505,7 @@ fn tp_t104_counterfactual_simulation_mode_isolation() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(selected), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&selected), Some(b"v1".as_slice()));
     // 未来输入不得进入模拟决策（模拟的 declared knowledge basis/cutoff 固定）。
     let future = version(b"t104f", b"v2", 2, 40, RevisionOperation::Upsert);
     assert!(matches!(
@@ -1548,7 +1547,7 @@ fn tp_t105_pit_join_uses_each_side_at_its_own_time() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(left_selected), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&left_selected), Some(b"v1".as_slice()));
     // 右侧当时版本：v1（未来 v2 不得参与 join）。
     let right_candidates = [right_old, right_future];
     let right_selected = select_fact_as_of(
@@ -1557,7 +1556,7 @@ fn tp_t105_pit_join_uses_each_side_at_its_own_time() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(right_selected), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&right_selected), Some(b"v1".as_slice()));
     // 未来修订在 T=20 不可见：join 不会先取全量最终值再过滤。
     assert!(matches!(
         evaluate_visibility(right_future, ctx).unwrap(),
@@ -1565,8 +1564,8 @@ fn tp_t105_pit_join_uses_each_side_at_its_own_time() {
     ));
     // 两侧各自当时版本一致，但身份不同（不因 revision_id 相同而合并）。
     assert_ne!(
-        left_selected_identity(left_selected),
-        right_selected_identity(right_selected)
+        left_selected_identity(&left_selected),
+        right_selected_identity(&right_selected)
     );
 }
 
@@ -1636,10 +1635,10 @@ fn tp_t107_fixed_snapshot_replay_is_deterministic() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(first), Some(b"v1".as_slice()));
-    assert_eq!(selected_revision(second), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&first), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&second), Some(b"v1".as_slice()));
     // 相同 context/policy/revisions/实现多次执行：语义结果一致。
-    assert_eq!(outcome_signature(first), outcome_signature(second));
+    assert_eq!(outcome_signature(&first), outcome_signature(&second));
     // 同一批量入口（AllFacts）两次执行：manifest 与语义结果都一致。
     let batch_ctx = context(
         20,
@@ -1696,8 +1695,8 @@ fn tp_t107_fixed_snapshot_replay_is_deterministic() {
     assert_eq!(batch_signature(&run()), batch_signature(&first_batch));
 }
 
-/// 单事实结果的语义签名；不依赖未派生的 PartialEq。
-fn outcome_signature(outcome: FactOutcome<'_>) -> Vec<u8> {
+/// 单事实结果的语义签名；不依赖未派生的 `PartialEq`。
+fn outcome_signature(outcome: &FactOutcome<'_>) -> Vec<u8> {
     match outcome {
         FactOutcome::Selected { version, .. } => {
             let mut value = version.authority_scope().as_bytes().to_vec();
@@ -1727,7 +1726,7 @@ fn outcome_signature(outcome: FactOutcome<'_>) -> Vec<u8> {
 fn batch_signature(result: &PitResult<'_>) -> Vec<u8> {
     let mut value = Vec::new();
     for outcome in &result.outcomes {
-        value.extend_from_slice(&outcome_signature(*outcome));
+        value.extend_from_slice(&outcome_signature(outcome));
         value.push(b'|');
     }
     value.extend_from_slice(result.manifest.context.authority_scope().as_bytes());
@@ -1761,7 +1760,7 @@ fn tp_t108_legal_future_append_keeps_historical_result() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(outcome), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&outcome), Some(b"v1".as_slice()));
     // S/S′ 双快照对比：S′ 是同一事实键的另一个快照（合法未来追加后的快照）。
     // 两次查询的候选集合、policy、cutoff 完全相同，仅快照身份不同。
     let rebind = |base: FactVersionRef<'static>| {
@@ -1830,14 +1829,14 @@ fn tp_t108_legal_future_append_keeps_historical_result() {
     let outcome_s_prime =
         select_fact_as_of(&s_prime_candidates, s_prime_coverage, ctx_s_prime).unwrap();
     // S 与 S′ 所选事实版本语义一致（同一修订身份），快照身份不同不改变历史结果。
-    assert_eq!(selected_revision(outcome_s_prime), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&outcome_s_prime), Some(b"v1".as_slice()));
     assert_eq!(
-        selected_revision(outcome),
-        selected_revision(outcome_s_prime)
+        selected_revision(&outcome),
+        selected_revision(&outcome_s_prime)
     );
     assert_eq!(
-        outcome_signature(outcome),
-        outcome_signature(outcome_s_prime)
+        outcome_signature(&outcome),
+        outcome_signature(&outcome_s_prime)
     );
     assert_ne!(snapshot().id(), snapshot2().id());
     // 未来 v2 在 S′ 中同样不可见：历史结果不因合法未来追加而改变。
@@ -1869,7 +1868,7 @@ fn tp_t109_backfill_exception_improves_new_snapshot_only() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(outcome), Some(b"v2".as_slice()));
+    assert_eq!(selected_revision(&outcome), Some(b"v2".as_slice()));
     // 若新快照补充了更早发布但仍可见的 v1，旧快照结果（仅 v2）不因 v1 而改变。
     let old_candidates = [v2];
     let outcome_old = select_fact_as_of(
@@ -1878,7 +1877,7 @@ fn tp_t109_backfill_exception_improves_new_snapshot_only() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(outcome_old), Some(b"v2".as_slice()));
+    assert_eq!(selected_revision(&outcome_old), Some(b"v2".as_slice()));
     // 新研究结果允许改善：新快照补入确于 T 前发布的旧版本 v1 后，
     // 若 v1 是截止前发布的更晚可见修订，新快照结果可与旧快照不同。
     // 构造改善场景：旧快照只见 v1；新快照补入 v2（确于 T 前发布，序号更大）。
@@ -1897,7 +1896,7 @@ fn tp_t109_backfill_exception_improves_new_snapshot_only() {
         ctx_b,
     )
     .unwrap();
-    assert_eq!(selected_revision(old_result), Some(b"v1".as_slice()));
+    assert_eq!(selected_revision(&old_result), Some(b"v1".as_slice()));
     let new_candidates = [old_only, new_append];
     let new_result = select_fact_as_of(
         &new_candidates,
@@ -1905,13 +1904,16 @@ fn tp_t109_backfill_exception_improves_new_snapshot_only() {
         ctx_b,
     )
     .unwrap();
-    assert_eq!(selected_revision(new_result), Some(b"v2".as_slice()));
+    assert_eq!(selected_revision(&new_result), Some(b"v2".as_slice()));
     // 新快照结果允许改善（v1 → v2），旧快照结果不变。
-    assert_ne!(selected_revision(old_result), selected_revision(new_result));
+    assert_ne!(
+        selected_revision(&old_result),
+        selected_revision(&new_result)
+    );
     // 旧 snapshot 查询仍返回旧结果：补全不改变旧快照的可见性判定。
     assert_eq!(
         selected_revision(
-            select_fact_as_of(
+            &select_fact_as_of(
                 &[old_only],
                 coverage(&keys_b, 20, CoverageState::Complete),
                 ctx_b
@@ -1995,17 +1997,16 @@ fn tp_t111_future_info_isolation_decision_safe() {
     assert!(matches!(outcome, FactOutcome::NoVisibleVersion { .. }));
     // DecisionSafe：NoVisibleVersion 只含 authority_scope 与 fact_key，
     // 不含未来修订 ID、数量、载荷或发布时间。
-    let (authority_scope, fact_key) = match outcome {
-        FactOutcome::NoVisibleVersion {
-            authority_scope,
-            fact_key,
-        } => (authority_scope, fact_key),
-        FactOutcome::Selected { .. } | FactOutcome::Withdrawn { .. } => {
-            unreachable!("NoVisibleVersion expected: outcome is {outcome:?}")
-        }
-    };
-    assert_eq!(authority_scope, "authority1");
-    assert_eq!(fact_key.as_bytes(), b"t111");
+    assert!(
+        matches!(
+            outcome,
+            FactOutcome::NoVisibleVersion {
+                authority_scope: "authority1",
+                fact_key,
+            } if fact_key.as_bytes() == b"t111"
+        ),
+        "预期 NoVisibleVersion(authority1, t111)，实际为 {outcome:?}"
+    );
     // 决策输出与诊断输出的结构差异：诊断含未来身份，决策不含。
     let decision_has_future = match outcome {
         FactOutcome::Selected { version, .. } | FactOutcome::Withdrawn { version, .. } => {
@@ -2096,7 +2097,7 @@ fn tp_t113_error_machine_contract_unique_codes() {
         TimeError::SourceUnavailable,
     ]
     .iter()
-    .map(|e| e.code())
+    .map(TimeError::code)
     .collect();
     let precision_codes: Vec<&str> = [
         PrecisionError::PrecisionLoss,
@@ -2106,7 +2107,7 @@ fn tp_t113_error_machine_contract_unique_codes() {
         PrecisionError::LosslessRequired,
     ]
     .iter()
-    .map(|e| e.code())
+    .map(PrecisionError::code)
     .collect();
     let temporal_codes: Vec<&str> = [
         TemporalError::MissingRequiredRole,
@@ -2118,7 +2119,7 @@ fn tp_t113_error_machine_contract_unique_codes() {
         TemporalError::MetadataMismatch,
     ]
     .iter()
-    .map(|e| e.code())
+    .map(TemporalError::code)
     .collect();
     let pit_codes: Vec<&str> = [
         PitError::ContextMismatch,
@@ -2136,10 +2137,11 @@ fn tp_t113_error_machine_contract_unique_codes() {
         PitError::ResourceUnavailable,
     ]
     .iter()
-    .map(|e| e.code())
+    .map(PitError::code)
     .collect();
     for codes in [&time_codes, &precision_codes, &temporal_codes, &pit_codes] {
-        assert!(!codes.is_empty());
+        let empty: &[&str] = &[];
+        assert_ne!(codes.as_slice(), empty, "错误码列表不应为空");
         let mut sorted = codes.clone();
         sorted.sort_unstable();
         sorted.dedup();
@@ -2171,7 +2173,7 @@ fn tp_t113_error_machine_contract_unique_codes() {
         (temporal_display.as_str(), "TEMP_INTERVAL_INVALID"),
         (pit_display.as_str(), "PIT_CONTEXT_MISMATCH"),
     ] {
-        assert!(!display.is_empty());
+        assert_ne!(display, "");
         assert_ne!(display, code);
     }
     // 同一变体的 code 稳定，不随 Display 文案漂移。
@@ -2183,11 +2185,11 @@ fn tp_t113_error_machine_contract_unique_codes() {
     );
     assert_eq!(PitError::ContextMismatch.code(), "PIT_CONTEXT_MISMATCH");
     // Display 文本可演进（此处只断言非空且不等于机器码），code 保持稳定。
-    assert!(!time_display.is_empty());
+    assert_ne!(time_display, "");
     assert_ne!(time_display, TimeError::Overflow.code());
     // 全部公开错误变体的 code 都非空且为稳定机器码格式。
     for code in &all {
-        assert!(!code.is_empty());
+        assert_ne!(*code, "");
         assert!(code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'));
     }
 }
@@ -2346,7 +2348,7 @@ fn tp_t115_cache_isolation_by_context() {
     let v_cut2 = evaluate_visibility(base, cut2).unwrap();
     assert_eq!(v_cut1, v_cut2); // 该候选无系统证据，两者都不证明可见
     // 有系统证据的候选在不同 cut 前沿下判定不同。
-    let with_cut = system_version(base, "rx1", 15);
+    let with_cut = system_version(&base, "rx1", 15);
     let cut_a = system_context(20, 0);
     let cut_b = system_context(20, 1);
     assert!(matches!(
@@ -2365,12 +2367,18 @@ fn tp_t117_chain_scale_bounded_and_cycle_rejected() {
     // 大规模合法链（10 节）选择链尖。
     let mut nodes = Vec::new();
     let mut prev_id = None;
-    for i in 1..=10 {
+    for i in 1..=10_i64 {
         let key = b"t117";
         let rev: &'static [u8] = Box::leak(format!("v{i}").into_boxed_str()).as_bytes();
-        let candidate = version(key, rev, i as u64, 10 + i, RevisionOperation::Upsert);
+        let candidate = version(
+            key,
+            rev,
+            i.cast_unsigned(),
+            10 + i,
+            RevisionOperation::Upsert,
+        );
         let linked = with_order(
-            candidate,
+            &candidate,
             RevisionOrderRef::LinearSupersedes {
                 predecessor: prev_id,
                 chain_digest: digest,
@@ -2388,12 +2396,12 @@ fn tp_t117_chain_scale_bounded_and_cycle_rejected() {
         ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(outcome), Some(b"v10".as_slice()));
+    assert_eq!(selected_revision(&outcome), Some(b"v10".as_slice()));
     // 恶意循环：v1 → v2 → v1 → 根数非 1 → InvalidRevisionChain。
     let a = version(b"t117c", b"a", 1, 10, RevisionOperation::Upsert);
     let b = version(b"t117c", b"b", 1, 11, RevisionOperation::Upsert);
     let a_chain = with_order(
-        a,
+        &a,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(b.identity().revision_id()),
             chain_digest: digest,
@@ -2401,7 +2409,7 @@ fn tp_t117_chain_scale_bounded_and_cycle_rejected() {
         a.source_evidence(),
     );
     let b_chain = with_order(
-        b,
+        &b,
         RevisionOrderRef::LinearSupersedes {
             predecessor: Some(a.identity().revision_id()),
             chain_digest: digest,
@@ -2427,7 +2435,7 @@ fn tp_t117_chain_scale_bounded_and_cycle_rejected() {
     for i in 1..=1000u64 {
         let key = b"t117big";
         let rev: &'static [u8] = Box::leak(format!("v{i}").into_boxed_str()).as_bytes();
-        let candidate = version_at(key, rev, i, 10 + i as i64, &big_limits);
+        let candidate = version_at(key, rev, i, 10 + i.cast_signed(), &big_limits);
         let linked = FactVersionRef::try_new(
             FactVersionParts {
                 dataset_snapshot: candidate.dataset_snapshot(),
@@ -2484,7 +2492,7 @@ fn tp_t117_chain_scale_bounded_and_cycle_rejected() {
         big_ctx,
     )
     .unwrap();
-    assert_eq!(selected_revision(big_outcome), Some(b"v1000".as_slice()));
+    assert_eq!(selected_revision(&big_outcome), Some(b"v1000".as_slice()));
     // 有界工作内存：1000 候选的预留估算不得超过策略上限（否则应 LimitExceeded）。
     let per_candidate = std::mem::size_of::<FactVersionRef<'_>>()
         .checked_mul(4)
@@ -2556,16 +2564,17 @@ fn tp_t119_backend_equivalence_single_input_documented_outcome() {
     .unwrap();
     assert!(matches!(selected, FactOutcome::Selected { .. }));
     // 选版：选中的修订身份与载荷与输入一致。
-    let (selected_id, selected_op) = match selected {
-        FactOutcome::Selected {
-            version, operation, ..
-        } => (version, operation),
-        FactOutcome::Withdrawn { .. } | FactOutcome::NoVisibleVersion { .. } => {
-            unreachable!("Selected expected: outcome is {selected:?}")
-        }
-    };
-    assert_eq!(selected_id.revision_id().as_bytes(), b"v1");
-    assert_eq!(selected_op, RevisionOperation::Upsert);
+    assert!(
+        matches!(
+            selected,
+            FactOutcome::Selected {
+                version,
+                operation: RevisionOperation::Upsert,
+                ..
+            } if version.revision_id().as_bytes() == b"v1"
+        ),
+        "预期 Selected(v1, Upsert)，实际为 {selected:?}"
+    );
     let withdrawal = version(b"t119", b"w", 1, 10, RevisionOperation::Withdraw);
     let w_keys = [withdrawal.identity().fact_key()];
     let withdrawn_candidates = [withdrawal];
@@ -2576,13 +2585,13 @@ fn tp_t119_backend_equivalence_single_input_documented_outcome() {
     )
     .unwrap();
     assert!(matches!(withdrawn, FactOutcome::Withdrawn { .. }));
-    let withdrawn_id = match withdrawn {
-        FactOutcome::Withdrawn { version, .. } => version,
-        FactOutcome::Selected { .. } | FactOutcome::NoVisibleVersion { .. } => {
-            unreachable!("Withdrawn expected: outcome is {withdrawn:?}")
-        }
-    };
-    assert_eq!(withdrawn_id.revision_id().as_bytes(), b"w");
+    assert!(
+        matches!(
+            withdrawn,
+            FactOutcome::Withdrawn { version, .. } if version.revision_id().as_bytes() == b"w"
+        ),
+        "预期 Withdrawn(w)，实际为 {withdrawn:?}"
+    );
     let uncertain = version_bounds(b"t119", b"u", 1, 20, 15, 25, RevisionOperation::Upsert);
     let u_keys = [uncertain.identity().fact_key()];
     assert!(matches!(
@@ -2760,7 +2769,7 @@ fn assertion_revision(
 }
 
 fn with_effective_interval(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     release: i64,
     limits: &ResourceLimits,
 ) -> FactVersionRef<'static> {

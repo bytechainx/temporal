@@ -5,6 +5,10 @@ use crate::observation::ObservationTime;
 use crate::unix_time::UnixTimeNs;
 
 /// 时间字段的三种明确状态。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "三态封闭时间字段枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TimeField<T> {
     /// 已知的时间值。
@@ -50,6 +54,10 @@ pub struct TemporalDraft {
 
 impl TemporalDraft {
     /// 校验必需角色和 profile 组合，不推断历史可见性。
+    ///
+    /// # Errors
+    ///
+    /// 当 `received_time` 缺失或给定 `profile` 要求的时间角色缺失或不适用时返回 [`TemporalError`]。
     pub fn validate(self, profile: TemporalProfile) -> Result<Temporal, TemporalError> {
         let received_time = match self.received_time {
             TimeField::Known(value) => value,
@@ -175,11 +183,11 @@ impl Temporal {
     /// 投影五个不含接收角色的固有时间字段。
     pub const fn source_roles(&self) -> SourceTemporalRef<'_> {
         SourceTemporalRef {
-            event_time: &self.event_time,
-            observation_time: &self.observation_time,
-            publication_time: &self.publication_time,
-            revision_time: &self.revision_time,
-            effective_time: &self.effective_time,
+            event: &self.event_time,
+            observation: &self.observation_time,
+            publication: &self.publication_time,
+            revision: &self.revision_time,
+            effective: &self.effective_time,
         }
     }
 }
@@ -187,36 +195,36 @@ impl Temporal {
 /// 借用五个固有角色的只读视图；不证明外部来源真实性。
 #[derive(Debug, Clone, Copy)]
 pub struct SourceTemporalRef<'a> {
-    event_time: &'a TimeField<UnixTimeNs>,
-    observation_time: &'a TimeField<ObservationTime>,
-    publication_time: &'a TimeField<UnixTimeNs>,
-    revision_time: &'a TimeField<UnixTimeNs>,
-    effective_time: &'a TimeField<UnixTimeNs>,
+    event: &'a TimeField<UnixTimeNs>,
+    observation: &'a TimeField<ObservationTime>,
+    publication: &'a TimeField<UnixTimeNs>,
+    revision: &'a TimeField<UnixTimeNs>,
+    effective: &'a TimeField<UnixTimeNs>,
 }
 
 impl<'a> SourceTemporalRef<'a> {
     /// 事件发生坐标及其缺失状态。
     pub const fn event_time(self) -> &'a TimeField<UnixTimeNs> {
-        self.event_time
+        self.event
     }
 
     /// 观测时间及其缺失状态。
     pub const fn observation_time(self) -> &'a TimeField<ObservationTime> {
-        self.observation_time
+        self.observation
     }
 
     /// 当前修订发布时间及其缺失状态。
     pub const fn publication_time(self) -> &'a TimeField<UnixTimeNs> {
-        self.publication_time
+        self.publication
     }
 
     /// 当前修订行为时刻及其缺失状态。
     pub const fn revision_time(self) -> &'a TimeField<UnixTimeNs> {
-        self.revision_time
+        self.revision
     }
 
     /// 业务开始生效时刻及其缺失状态。
     pub const fn effective_time(self) -> &'a TimeField<UnixTimeNs> {
-        self.effective_time
+        self.effective
     }
 }

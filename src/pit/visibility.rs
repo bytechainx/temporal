@@ -8,6 +8,10 @@ use crate::pit::selection::validate_version_limits;
 use crate::revision::{FactVersionRef, SourceReleaseRequirement};
 
 /// 可见性判定的稳定原因类别。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "封闭可见性判定原因枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecisionReason {
     /// 来源发布晚于截止点。
@@ -48,6 +52,10 @@ impl DecisionReason {
 }
 
 /// 单版本判定；原因不含候选身份或载荷。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "三态封闭可见性判定枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisibilityDecision {
     /// 全部规则门禁已被输入满足。
@@ -59,13 +67,17 @@ pub enum VisibilityDecision {
 }
 
 /// 只评估当前版本，不推断其是否为最新修订。
+///
+/// # Errors
+///
+/// 当候选或切片超出资源上限、上下文不匹配或证据绑定存在冲突时返回 [`PitError`]。
 pub fn evaluate_visibility(
     version: FactVersionRef<'_>,
     context: AsOfContext<'_>,
 ) -> Result<VisibilityDecision, PitError> {
     let limits = context.policy().limits();
     validate_version_limits(
-        version,
+        &version,
         limits.max_identity_bytes(),
         limits.max_evidence_per_version(),
     )?;

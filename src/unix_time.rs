@@ -58,6 +58,10 @@ impl UnixTimeNs {
     }
 
     /// 由 POSIX epoch 微秒构造，拒绝溢出。
+    ///
+    /// # Errors
+    ///
+    /// 换算为纳秒超出 `i64` 范围时返回 [`TimeError::Overflow`]。
     pub fn try_from_unix_micros(micros: i64) -> Result<Self, TimeError> {
         micros
             .checked_mul(1_000)
@@ -66,6 +70,10 @@ impl UnixTimeNs {
     }
 
     /// 由 POSIX epoch 毫秒构造，拒绝溢出。
+    ///
+    /// # Errors
+    ///
+    /// 换算为纳秒超出 `i64` 范围时返回 [`TimeError::Overflow`]。
     pub fn try_from_unix_millis(millis: i64) -> Result<Self, TimeError> {
         millis
             .checked_mul(1_000_000)
@@ -74,6 +82,10 @@ impl UnixTimeNs {
     }
 
     /// 由 POSIX epoch 秒构造，拒绝溢出。
+    ///
+    /// # Errors
+    ///
+    /// 换算为纳秒超出 `i64` 范围时返回 [`TimeError::Overflow`]。
     pub fn try_from_unix_seconds(seconds: i64) -> Result<Self, TimeError> {
         seconds
             .checked_mul(1_000_000_000)
@@ -82,9 +94,14 @@ impl UnixTimeNs {
     }
 
     /// 加上非负时长，拒绝溢出。
+    ///
+    /// # Errors
+    ///
+    /// 结果超出 `i64` 纳秒范围时返回 [`TimeError::Overflow`]。
     pub fn checked_add(self, duration: Duration) -> Result<Self, TimeError> {
+        let delta = i128::try_from(duration.as_nanos()).map_err(|_| TimeError::Overflow)?;
         let value = i128::from(self.0)
-            .checked_add(duration.as_nanos() as i128)
+            .checked_add(delta)
             .ok_or(TimeError::Overflow)?;
         i64::try_from(value)
             .map(Self)
@@ -92,9 +109,14 @@ impl UnixTimeNs {
     }
 
     /// 减去非负时长，拒绝溢出。
+    ///
+    /// # Errors
+    ///
+    /// 结果超出 `i64` 纳秒范围时返回 [`TimeError::Overflow`]。
     pub fn checked_sub(self, duration: Duration) -> Result<Self, TimeError> {
+        let delta = i128::try_from(duration.as_nanos()).map_err(|_| TimeError::Overflow)?;
         let value = i128::from(self.0)
-            .checked_sub(duration.as_nanos() as i128)
+            .checked_sub(delta)
             .ok_or(TimeError::Overflow)?;
         i64::try_from(value)
             .map(Self)
@@ -102,23 +124,33 @@ impl UnixTimeNs {
     }
 
     /// 返回当前时刻相对较早时刻的非负时长。
+    ///
+    /// # Errors
+    ///
+    /// 当 `self < earlier` 时返回 [`TimeError::InvalidOrder`]。
     pub fn duration_since(self, earlier: Self) -> Result<Duration, TimeError> {
         if self < earlier {
             return Err(TimeError::InvalidOrder);
         }
-        let nanos = i128::from(self.0) - i128::from(earlier.0);
-        Ok(Duration::from_nanos(nanos as u64))
+        Ok(Duration::from_nanos(self.0.abs_diff(earlier.0)))
     }
 
     /// 返回 Euclidean 标准化的整秒与非负子秒纳秒。
     pub const fn to_seconds_nanos(self) -> (i64, u32) {
-        (
-            self.0.div_euclid(1_000_000_000),
-            self.0.rem_euclid(1_000_000_000) as u32,
-        )
+        #[expect(
+            clippy::as_conversions,
+            clippy::cast_possible_truncation,
+            reason = "rem_euclid(1_000_000_000) 结果恒位于 0..1_000_000_000，const fn 下可无损转为 u32"
+        )]
+        let subsec_nanos = self.0.rem_euclid(1_000_000_000) as u32;
+        (self.0.div_euclid(1_000_000_000), subsec_nanos)
     }
 
     /// 由整秒与非负子秒纳秒构造。
+    ///
+    /// # Errors
+    ///
+    /// 当 `nanos >= 1_000_000_000` 时返回 [`TimeError::InvalidSubsecond`]；合并结果超出 `i64` 范围时返回 [`TimeError::Overflow`]。
     pub fn try_from_seconds_nanos(seconds: i64, nanos: u32) -> Result<Self, TimeError> {
         if nanos >= 1_000_000_000 {
             return Err(TimeError::InvalidSubsecond);
@@ -130,10 +162,19 @@ impl UnixTimeNs {
     }
 
     /// 无损读取指定系统时间，允许 epoch 以前的时刻。
+    ///
+    /// # Errors
+    ///
+    /// 当系统时间超出 `i64` 纳秒范围时返回 [`TimeError::SystemTimeOutOfRange`]。
     pub fn try_from_system_time(value: SystemTime) -> Result<Self, TimeError> {
         let nanos = match value.duration_since(UNIX_EPOCH) {
-            Ok(duration) => duration.as_nanos() as i128,
-            Err(error) => -(error.duration().as_nanos() as i128),
+            Ok(duration) => {
+                i128::try_from(duration.as_nanos()).map_err(|_| TimeError::SystemTimeOutOfRange)?
+            }
+            Err(error) => i128::try_from(error.duration().as_nanos())
+                .map_err(|_| TimeError::SystemTimeOutOfRange)?
+                .checked_neg()
+                .ok_or(TimeError::SystemTimeOutOfRange)?,
         };
         i64::try_from(nanos)
             .map(Self)
@@ -141,8 +182,12 @@ impl UnixTimeNs {
     }
 
     /// 转为系统时间，并确认平台无损保留纳秒值。
+    ///
+    /// # Errors
+    ///
+    /// 当平台 `SystemTime` 无法表示该时刻时返回 [`TimeError::SystemTimeOutOfRange`]；无法无损保留纳秒精度时返回 [`TimeError::SystemTimePrecisionLoss`]。
     pub fn try_into_system_time(self) -> Result<SystemTime, TimeError> {
-        let nanos = i128::from(self.0).unsigned_abs() as u64;
+        let nanos = self.0.unsigned_abs();
         let duration = Duration::from_nanos(nanos);
         let value = if self.0 >= 0 {
             UNIX_EPOCH.checked_add(duration)

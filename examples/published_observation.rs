@@ -5,6 +5,7 @@ use temporal::{
     TemporalProfile, TimeField, UnixTimeNs,
 };
 
+#[expect(clippy::panic_in_result_fn, reason = "示例程序通过断言演示校验结果")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let period = ObservationPeriod::try_new(
         CivilDate::try_new(2026, 8, 1)?,
@@ -21,6 +22,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         effective_time: TimeField::NotApplicable,
     };
     let observation = draft.validate(TemporalProfile::PublishedObservation)?;
-    assert!(matches!(observation.publication_time(), TimeField::Unknown));
+    assert!(
+        matches!(observation.publication_time(), TimeField::Unknown),
+        "未知发布时刻在校验后应保持 Unknown 状态"
+    );
     Ok(())
 }

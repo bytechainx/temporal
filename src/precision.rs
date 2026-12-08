@@ -1,6 +1,10 @@
 use crate::{PrecisionError, TemporalError, UnixTimeNs};
 
 /// 时间存储单位的分辨率，不表示采样准确度。
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "封闭时间分辨率枚举，调用方需穷尽匹配"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TimePrecision {
     /// 整秒。
@@ -50,6 +54,10 @@ pub struct TimeStorageCapabilities {
 }
 
 /// 将 POSIX epoch 纳秒换成指定存储单位。
+///
+/// # Errors
+///
+/// 当 `policy` 为 [`PrecisionLossPolicy::Reject`] 且 `unix_ns` 不是目标单位整倍数时返回 [`PrecisionError::PrecisionLoss`]。
 pub fn unix_ns_to_stored(
     unix_ns: i64,
     precision: TimePrecision,
@@ -69,6 +77,10 @@ pub fn unix_ns_to_stored(
 }
 
 /// 将指定存储单位无损换回 POSIX epoch 纳秒。
+///
+/// # Errors
+///
+/// 换算为纳秒超出 `i64` 范围时返回 [`PrecisionError::Overflow`]。
 pub fn stored_to_unix_ns(stored: i64, precision: TimePrecision) -> Result<i64, PrecisionError> {
     stored
         .checked_mul(precision.nanos_per_unit())
@@ -76,6 +88,10 @@ pub fn stored_to_unix_ns(stored: i64, precision: TimePrecision) -> Result<i64, P
 }
 
 /// 按明确损失策略投影，再还原到纳秒单位。
+///
+/// # Errors
+///
+/// 精度损失被拒绝或还原回纳秒溢出时返回 [`PrecisionError`]。
 pub fn quantize_unix_ns(
     unix_ns: i64,
     precision: TimePrecision,
@@ -86,6 +102,10 @@ pub fn quantize_unix_ns(
 }
 
 /// 先检查读回值对齐，再比较权威值的预期投影。
+///
+/// # Errors
+///
+/// 当读回值未按声明精度对齐、量化失败或与预期投影不一致时返回 [`PrecisionError`]。
 pub fn verify_projection(
     authoritative_ns: i64,
     projected_ns: i64,
@@ -103,6 +123,10 @@ pub fn verify_projection(
 }
 
 /// 仅检查适配器是否声明可无损保存纳秒值。
+///
+/// # Errors
+///
+/// 当 `capabilities.lossless_unix_ns` 为 `false` 时返回 [`PrecisionError::LosslessRequired`]。
 pub fn require_lossless_unix_ns(
     capabilities: TimeStorageCapabilities,
 ) -> Result<(), PrecisionError> {
@@ -114,6 +138,10 @@ pub fn require_lossless_unix_ns(
 }
 
 /// 对强类型 [`UnixTimeNs`] 按明确损失策略执行精度量化并返回对齐后的 [`UnixTimeNs`]。
+///
+/// # Errors
+///
+/// 当目标精度会导致亚精度信息损失且策略为 [`PrecisionLossPolicy::Reject`]，或量化计算越界时返回 [`TemporalError`]。
 pub fn quantize_time(
     ts: UnixTimeNs,
     precision: TimePrecision,
@@ -124,6 +152,10 @@ pub fn quantize_time(
 }
 
 /// 要求强类型 [`UnixTimeNs`] 已按目标精度无损对齐，否则返回精度损失错误。
+///
+/// # Errors
+///
+/// 当 `ts` 未对齐到 `precision` 或计算越界时返回 [`TemporalError`]。
 pub fn require_lossless_time(
     ts: UnixTimeNs,
     precision: TimePrecision,

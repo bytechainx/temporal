@@ -16,7 +16,7 @@
 //!   证明目标不可见，也不得证明目标可见；已证明前沿之后的事件仍然 `NotVisible`。
 //!
 //! 本文件只使用现有公开 API，不改动 `src/`。
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "集成测试辅助函数允许 unwrap")]
 
 use temporal::{
     AsOfContext, AsOfContextParts, CutPartitionRef, DatasetSnapshotRef, DecisionReason, DigestRef,
@@ -105,7 +105,7 @@ fn version(key: &'static [u8], revision: &'static [u8]) -> FactVersionRef<'stati
 
 /// 给 V1 附加一条绑定指定消费者的 receipt 与可读事件（分区 part1）。
 fn with_consumer_evidence(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     boundary: &'static str,
     cursor: u64,
 ) -> FactVersionRef<'static> {
@@ -181,7 +181,7 @@ fn with_consumer_evidence(
     .unwrap()
 }
 
-/// 目标消费者的 SystemAsKnown 上下文：cutoff 20，分区 part1 前沿 `frontier`。
+/// 目标消费者的 `SystemAsKnown` 上下文：cutoff 20，分区 part1 前沿 `frontier`。
 fn query_context(boundary: &'static str, frontier: u64) -> AsOfContext<'static> {
     let limits = limits();
     let partitions = Box::leak(Box::new([CutPartitionRef::try_new(
@@ -231,7 +231,7 @@ fn query_context(boundary: &'static str, frontier: u64) -> AsOfContext<'static> 
 /// 它证明夹具本身有效，反例失败的原因只能是边界归属。
 #[test]
 fn own_boundary_evidence_in_cut_is_visible() {
-    let v1 = with_consumer_evidence(version(b"aud001-a", b"v1"), CONSUMER_A, 1);
+    let v1 = with_consumer_evidence(&version(b"aud001-a", b"v1"), CONSUMER_A, 1);
     assert!(matches!(
         evaluate_visibility(v1, query_context(CONSUMER_A, 1)).unwrap(),
         VisibilityDecision::Visible
@@ -242,7 +242,7 @@ fn own_boundary_evidence_in_cut_is_visible() {
 /// 期望 `Indeterminate`；未修复代码返回 `NotVisible(OutsideSystemCut)`，必然失败。
 #[test]
 fn cross_consumer_evidence_is_indeterminate() {
-    let v1 = with_consumer_evidence(version(b"aud001-b", b"v1"), CONSUMER_A, 1);
+    let v1 = with_consumer_evidence(&version(b"aud001-b", b"v1"), CONSUMER_A, 1);
     let decision = evaluate_visibility(v1, query_context(CONSUMER_B, 1)).unwrap();
     assert!(
         matches!(decision, VisibilityDecision::Indeterminate(_)),
@@ -253,7 +253,7 @@ fn cross_consumer_evidence_is_indeterminate() {
 /// 修复边界：他消费者证据同样不得证明目标消费者可见。修复前后都必须通过。
 #[test]
 fn cross_consumer_evidence_never_grants_visibility() {
-    let v1 = with_consumer_evidence(version(b"aud001-c", b"v1"), CONSUMER_A, 1);
+    let v1 = with_consumer_evidence(&version(b"aud001-c", b"v1"), CONSUMER_A, 1);
     let decision = evaluate_visibility(v1, query_context(CONSUMER_B, 1)).unwrap();
     assert!(
         !matches!(decision, VisibilityDecision::Visible),
@@ -265,7 +265,7 @@ fn cross_consumer_evidence_never_grants_visibility() {
 /// 这是 `OUTSIDE_SYSTEM_CUT` 的合法用途（规格 §22），修复不得一并放宽。
 #[test]
 fn event_after_proven_frontier_stays_not_visible() {
-    let v1 = with_consumer_evidence(version(b"aud001-d", b"v1"), CONSUMER_A, 2);
+    let v1 = with_consumer_evidence(&version(b"aud001-d", b"v1"), CONSUMER_A, 2);
     assert!(matches!(
         evaluate_visibility(v1, query_context(CONSUMER_A, 1)).unwrap(),
         VisibilityDecision::NotVisible(DecisionReason::OutsideSystemCut)
@@ -273,7 +273,7 @@ fn event_after_proven_frontier_stays_not_visible() {
 }
 
 /// 构造一条绑定 `boundary` 的 receipt（接收界限已证早于截止点 20）。
-fn proven_receipt(base: FactVersionRef<'static>) -> &'static [ReceiptEvidenceRef<'static>] {
+fn proven_receipt(base: &FactVersionRef<'static>) -> &'static [ReceiptEvidenceRef<'static>] {
     let limits = limits();
     let proof = EvidenceProofRef::try_new(
         "system-proof1",
@@ -306,7 +306,7 @@ fn proven_receipt(base: FactVersionRef<'static>) -> &'static [ReceiptEvidenceRef
 
 /// 构造一条系统可读事件；`bounds` 由调用方按场景给定。
 fn system_event(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     event_id: &'static str,
     partition: &'static str,
     cursor: u64,
@@ -352,7 +352,7 @@ fn exact_bounds(at: i64) -> TimeBounds<'static> {
 
 /// 把自定义 receipt 与事件集合装到版本上。
 fn with_system_evidence(
-    base: FactVersionRef<'static>,
+    base: &FactVersionRef<'static>,
     receipts: &'static [ReceiptEvidenceRef<'static>],
     events: &'static [SystemVisibilityEvidenceRef<'static>],
 ) -> FactVersionRef<'static> {
@@ -385,13 +385,13 @@ fn with_system_evidence(
 #[test]
 fn future_in_cut_plus_uncovered_partition_is_indeterminate() {
     let base = version(b"aud001-e", b"v1");
-    let receipts = proven_receipt(base);
+    let receipts = proven_receipt(&base);
     // evA：part1 在 cut 内（cursor=1 <= frontier=5），但界限证明 30 才可用 > cutoff 20。
-    let ev_a = system_event(base, "eventA", "part1", 1, exact_bounds(30));
+    let ev_a = system_event(&base, "eventA", "part1", 1, exact_bounds(30));
     // evB：part2 未被 cut 声明，成员关系未证明。
-    let ev_b = system_event(base, "eventB", "part2", 1, exact_bounds(16));
+    let ev_b = system_event(&base, "eventB", "part2", 1, exact_bounds(16));
     let events: &'static [SystemVisibilityEvidenceRef<'static>] = Box::leak(Box::new([ev_a, ev_b]));
-    let v1 = with_system_evidence(base, receipts, events);
+    let v1 = with_system_evidence(&base, receipts, events);
     let decision = evaluate_visibility(v1, query_context(CONSUMER_A, 5)).unwrap();
     assert!(
         matches!(
@@ -408,13 +408,13 @@ fn future_in_cut_plus_uncovered_partition_is_indeterminate() {
 #[test]
 fn future_in_cut_without_uncovered_stays_not_visible() {
     let base = version(b"aud001-f", b"v1");
-    let receipts = proven_receipt(base);
+    let receipts = proven_receipt(&base);
     // evA：part1 在 cut 内，界限证明 30 才可用 > cutoff 20。
-    let ev_a = system_event(base, "eventA", "part1", 1, exact_bounds(30));
+    let ev_a = system_event(&base, "eventA", "part1", 1, exact_bounds(30));
     // evC：part1 在 cut 内但 cursor=9 越过前沿 5，已证排除。
-    let ev_c = system_event(base, "eventC", "part1", 9, exact_bounds(16));
+    let ev_c = system_event(&base, "eventC", "part1", 9, exact_bounds(16));
     let events: &'static [SystemVisibilityEvidenceRef<'static>] = Box::leak(Box::new([ev_a, ev_c]));
-    let v1 = with_system_evidence(base, receipts, events);
+    let v1 = with_system_evidence(&base, receipts, events);
     assert!(matches!(
         evaluate_visibility(v1, query_context(CONSUMER_A, 5)).unwrap(),
         VisibilityDecision::NotVisible(DecisionReason::SystemAvailableAfterCutoff)
