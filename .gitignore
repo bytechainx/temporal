@@ -2,3 +2,5 @@
 /.cargo/
 /.worktrees/
 *.log
+/graft/
+.omc/
