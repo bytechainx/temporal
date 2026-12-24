@@ -2,7 +2,17 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-24
+
 ### 新增
+
+- `CivilDate` 支持 `Display` / `FromStr`，新增 `UnixTimeNs` 精确转换与强类型精度包装。
+
+### 变更
+
+- 按领域拆分时间模块，更新 lint 基线及 CI 模板。
+
+### 测试
 
 - `tests/golden_type_vectors.rs` 与 `tests/fixtures/type-vectors.json`：零新增依赖的纯 `std` SHA-256 校验绑定 Feature 040 权威黄金向量（覆盖 `unix_ns`、`millis_to_ns`、`seconds_to_ns`、`micros_to_ns`、`pg_timestamp_lossless`、`civil_date`、`time_state`、`pit_state_5` 共 59 条时序用例）。
 
