@@ -2,6 +2,8 @@
 
 本仓只实现 [goal.md](goal.md) 与 [spec.md](spec.md) 归属 `temporal` 的合同。改变可观察语义时先修订规格，再修改代码、合同验证和 [CHANGELOG.md](CHANGELOG.md)。消费者适配、真实来源证据、存储及 `kernel` 迁移由各自仓库验收。
 
+从 GitHub `main` 创建候选分支。GitLab 验证通过后，通过 GitHub PR 合入 `main`。
+
 从仓库根目录运行：
 
 ```bash
