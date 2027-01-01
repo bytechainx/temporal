@@ -19,9 +19,7 @@ pub(super) fn select_group<'a>(
         });
     }
     let mut distinct: Vec<FactVersionRef<'a>> = Vec::new();
-    distinct
-        .try_reserve_exact(versions.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    distinct.try_reserve_exact(versions.len()).map_err(|_| PitError::ResourceUnavailable)?;
     for &version in versions {
         if let Some(&previous) = distinct.last()
             && previous.identity().revision_id() == version.identity().revision_id()
@@ -55,18 +53,14 @@ pub(super) fn select_group<'a>(
             payload: chosen.payload_ref().ok_or(PitError::ContextMismatch)?,
             evidence,
         },
-        RevisionOperation::Withdraw => FactOutcome::Withdrawn {
-            version: chosen.identity(),
-            evidence,
-        },
+        RevisionOperation::Withdraw => {
+            FactOutcome::Withdrawn { version: chosen.identity(), evidence }
+        }
     })
 }
 
 pub(super) fn revision_sort_key<'a>(version: &FactVersionRef<'a>) -> (&'a [u8], &'a [u8]) {
-    (
-        version.identity().fact_key().as_bytes(),
-        version.identity().revision_id().as_bytes(),
-    )
+    (version.identity().fact_key().as_bytes(), version.identity().revision_id().as_bytes())
 }
 
 pub(super) fn same_revision_content(left: &FactVersionRef<'_>, right: &FactVersionRef<'_>) -> bool {
@@ -117,18 +111,14 @@ fn earlier_evidence(
 
 fn select_sequence<'a>(versions: &[FactVersionRef<'a>]) -> Result<FactVersionRef<'a>, PitError> {
     let mut chosen = versions[0];
-    let RevisionOrderRef::AuthoritativeSequence {
-        order_scope: scope,
-        ordinal: mut max,
-    } = chosen.revision_order()
+    let RevisionOrderRef::AuthoritativeSequence { order_scope: scope, ordinal: mut max } =
+        chosen.revision_order()
     else {
         return Err(PitError::ContextMismatch);
     };
     for &version in &versions[1..] {
-        let RevisionOrderRef::AuthoritativeSequence {
-            order_scope: other_scope,
-            ordinal,
-        } = version.revision_order()
+        let RevisionOrderRef::AuthoritativeSequence { order_scope: other_scope, ordinal } =
+            version.revision_order()
         else {
             return Err(PitError::ContextMismatch);
         };
@@ -145,9 +135,7 @@ fn select_sequence<'a>(versions: &[FactVersionRef<'a>]) -> Result<FactVersionRef
     }
     // 最大值以外也可能存在两个相同 ordinal；对此进行完整校验。
     let mut ordinals = Vec::new();
-    ordinals
-        .try_reserve_exact(versions.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    ordinals.try_reserve_exact(versions.len()).map_err(|_| PitError::ResourceUnavailable)?;
     for version in versions {
         if let RevisionOrderRef::AuthoritativeSequence { ordinal, .. } = version.revision_order() {
             ordinals.push(ordinal);
@@ -165,9 +153,7 @@ fn select_chain<'a>(
     max_depth: usize,
 ) -> Result<FactVersionRef<'a>, PitError> {
     let mut has_successor = Vec::new();
-    has_successor
-        .try_reserve_exact(versions.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    has_successor.try_reserve_exact(versions.len()).map_err(|_| PitError::ResourceUnavailable)?;
     has_successor.resize(versions.len(), false);
     let mut root_count = 0;
     for &version in versions {
@@ -178,10 +164,7 @@ fn select_chain<'a>(
         if let Some(previous) = predecessor {
             let index = versions
                 .binary_search_by(|item| {
-                    item.identity()
-                        .revision_id()
-                        .as_bytes()
-                        .cmp(previous.as_bytes())
+                    item.identity().revision_id().as_bytes().cmp(previous.as_bytes())
                 })
                 .map_err(|_| PitError::InvalidRevisionChain)?;
             if has_successor[index] {
@@ -210,19 +193,14 @@ fn select_chain<'a>(
             return Err(PitError::LimitExceeded);
         }
         match versions[cursor].revision_order() {
-            RevisionOrderRef::LinearSupersedes {
-                predecessor: Some(id),
-                ..
-            } => {
+            RevisionOrderRef::LinearSupersedes { predecessor: Some(id), .. } => {
                 cursor = versions
                     .binary_search_by(|item| {
                         item.identity().revision_id().as_bytes().cmp(id.as_bytes())
                     })
                     .map_err(|_| PitError::InvalidRevisionChain)?;
             }
-            RevisionOrderRef::LinearSupersedes {
-                predecessor: None, ..
-            } => break,
+            RevisionOrderRef::LinearSupersedes { predecessor: None, .. } => break,
             RevisionOrderRef::AuthoritativeSequence { .. } => {
                 return Err(PitError::ContextMismatch);
             }
@@ -238,17 +216,12 @@ fn selected_evidence<'a>(
     version: &FactVersionRef<'a>,
     context: &AsOfContext<'_>,
 ) -> Result<SelectedEvidenceRef<'a>, PitError> {
-    let mut result = SelectedEvidenceRef {
-        source: version.source_evidence(),
-        receipt: None,
-        system: None,
-    };
+    let mut result =
+        SelectedEvidenceRef { source: version.source_evidence(), receipt: None, system: None };
     if let Some(cut) = context.system_cut() {
         for &event in version.system_evidence() {
             if event.consumer_boundary()
-                != context
-                    .consumer_boundary()
-                    .ok_or(PitError::ContextMismatch)?
+                != context.consumer_boundary().ok_or(PitError::ContextMismatch)?
             {
                 continue;
             }
@@ -258,9 +231,7 @@ fn selected_evidence<'a>(
             if !cut.contains(event, event.consumer_boundary(), context.known_at())? {
                 continue;
             }
-            if event
-                .bounds()
-                .at(context.known_at(), context.policy().evidence_acceptance())
+            if event.bounds().at(context.known_at(), context.policy().evidence_acceptance())
                 != TimeDecision::ProvenByCutoff
             {
                 continue;

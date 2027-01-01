@@ -99,11 +99,8 @@ fn make(
         revision_time: TimeField::Unknown,
         effective_time: TimeField::Unknown,
     };
-    let temporal = Box::leak(Box::new(
-        draft
-            .validate(TemporalProfile::PublishedObservation)
-            .unwrap(),
-    ));
+    let temporal =
+        Box::leak(Box::new(draft.validate(TemporalProfile::PublishedObservation).unwrap()));
     let bounds = TimeBounds::try_new(
         Some(time(release)),
         Some(time(release)),
@@ -112,15 +109,9 @@ fn make(
         &limits,
     )
     .unwrap();
-    let proof = EvidenceProofRef::try_new(
-        "proof1",
-        "schema1",
-        "extractor1",
-        "raw1",
-        "accepted1",
-        &limits,
-    )
-    .unwrap();
+    let proof =
+        EvidenceProofRef::try_new("proof1", "schema1", "extractor1", "raw1", "accepted1", &limits)
+            .unwrap();
     let evidence =
         SourceVisibilityEvidenceRef::try_new(identity, "source1", bounds, proof, &limits).unwrap();
     FactVersionRef::try_new(
@@ -147,15 +138,9 @@ fn make(
 fn reproof(base: &FactVersionRef<'static>, proof_id: &'static str) -> FactVersionRef<'static> {
     let limits = limits();
     let bounds = base.source_evidence().unwrap().bounds();
-    let proof = EvidenceProofRef::try_new(
-        proof_id,
-        "schema1",
-        "extractor1",
-        "raw1",
-        "accepted1",
-        &limits,
-    )
-    .unwrap();
+    let proof =
+        EvidenceProofRef::try_new(proof_id, "schema1", "extractor1", "raw1", "accepted1", &limits)
+            .unwrap();
     let evidence =
         SourceVisibilityEvidenceRef::try_new(base.identity(), "source1", bounds, proof, &limits)
             .unwrap();
@@ -228,10 +213,8 @@ fn receipt(
         &limits,
     )
     .unwrap();
-    ReceiptEvidenceRef::try_new(
-        version, boundary, "epoch1", receipt_id, bounds, proof, &limits,
-    )
-    .unwrap()
+    ReceiptEvidenceRef::try_new(version, boundary, "epoch1", receipt_id, bounds, proof, &limits)
+        .unwrap()
 }
 
 fn coverage<'a>(
@@ -311,27 +294,9 @@ fn tp_t051_same_version_same_content_is_idempotent() {
 
 #[test]
 fn tp_t052_same_version_different_digest_conflicts() {
-    let first = make(
-        b"fact-conflict",
-        b"v1",
-        b"digest-a",
-        "authority1",
-        1,
-        10,
-        &[],
-    );
-    let second = reproof(
-        &make(
-            b"fact-conflict",
-            b"v1",
-            b"digest-b",
-            "authority1",
-            1,
-            10,
-            &[],
-        ),
-        "proof2",
-    );
+    let first = make(b"fact-conflict", b"v1", b"digest-a", "authority1", 1, 10, &[]);
+    let second =
+        reproof(&make(b"fact-conflict", b"v1", b"digest-b", "authority1", 1, 10, &[]), "proof2");
     let key = [first.identity().fact_key()];
     for candidates in [[first, second], [second, first]] {
         let got = select_fact_as_of(
@@ -345,15 +310,7 @@ fn tp_t052_same_version_different_digest_conflicts() {
 
 #[test]
 fn tp_t053_same_content_different_receipts_is_not_a_new_revision() {
-    let base = make(
-        b"fact-receipt",
-        b"v1",
-        b"digest-a",
-        "authority1",
-        1,
-        10,
-        &[],
-    );
+    let base = make(b"fact-receipt", b"v1", b"digest-a", "authority1", 1, 10, &[]);
     let east = receipt(base.identity(), "boundary-east", "receipt-east");
     let west = receipt(base.identity(), "boundary-west", "receipt-west");
     let east_receipts: &'static [ReceiptEvidenceRef<'static>] =
@@ -442,10 +399,7 @@ fn tp_t055_same_instant_events_remain_distinct_facts() {
     )
     .unwrap();
     assert_eq!(all.outcomes.len(), 2);
-    assert_ne!(
-        first.identity().fact_key().as_bytes(),
-        second.identity().fact_key().as_bytes()
-    );
+    assert_ne!(first.identity().fact_key().as_bytes(), second.identity().fact_key().as_bytes());
 }
 
 #[test]
@@ -485,10 +439,7 @@ fn tp_t057_equal_ordinals_are_ambiguous() {
 fn tp_t058_distinct_order_scopes_are_incomparable() {
     let first = make(b"fact-scope", b"v1", b"digest-a", "authority1", 2, 10, &[]);
     let second = make(b"fact-scope", b"v2", b"digest-b", "authority1", 1, 11, &[]);
-    let second = with_order(
-        &second,
-        RevisionOrderRef::sequence("order2", 1, &limits()).unwrap(),
-    );
+    let second = with_order(&second, RevisionOrderRef::sequence("order2", 1, &limits()).unwrap());
     let key = [first.identity().fact_key()];
     for candidates in [[first, second], [second, first]] {
         assert!(matches!(
@@ -509,10 +460,7 @@ fn tp_t059_linear_chain_accepts_single_predecessor() {
     let digest = DigestRef::try_new("sha256-v1", b"chain", &limits()).unwrap();
     let root = with_order(
         &v1,
-        RevisionOrderRef::LinearSupersedes {
-            predecessor: None,
-            chain_digest: digest,
-        },
+        RevisionOrderRef::LinearSupersedes { predecessor: None, chain_digest: digest },
     );
     let child = with_order(
         &v2,
@@ -551,10 +499,7 @@ fn tp_t059_linear_chain_accepts_single_predecessor() {
         },
         &limits(),
     );
-    assert!(matches!(
-        self_reference,
-        Err(PitError::InvalidRevisionChain)
-    ));
+    assert!(matches!(self_reference, Err(PitError::InvalidRevisionChain)));
 }
 
 #[test]
@@ -565,10 +510,7 @@ fn tp_t060_branched_revisions_fail_closed() {
     let digest = DigestRef::try_new("sha256-v1", b"branch", &limits()).unwrap();
     let root = with_order(
         &v1,
-        RevisionOrderRef::LinearSupersedes {
-            predecessor: None,
-            chain_digest: digest,
-        },
+        RevisionOrderRef::LinearSupersedes { predecessor: None, chain_digest: digest },
     );
     let left = with_order(
         &v2,

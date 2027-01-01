@@ -71,16 +71,7 @@ fn version_bounds(
     upper: i64,
     operation: RevisionOperation,
 ) -> FactVersionRef<'static> {
-    version_bounds_at(
-        key,
-        revision,
-        ordinal,
-        release,
-        lower,
-        upper,
-        operation,
-        &limits(),
-    )
+    version_bounds_at(key, revision, ordinal, release, lower, upper, operation, &limits())
 }
 
 fn version_bounds_at(
@@ -105,33 +96,15 @@ fn version_bounds_at(
         revision_time: TimeField::Unknown,
         effective_time: TimeField::Unknown,
     };
-    let temporal = Box::leak(Box::new(
-        draft
-            .validate(TemporalProfile::PublishedObservation)
-            .unwrap(),
-    ));
-    let quality = if lower == upper {
-        TimeQuality::Exact
-    } else {
-        TimeQuality::Bounded
-    };
-    let bounds = TimeBounds::try_new(
-        Some(time(lower)),
-        Some(time(upper)),
-        quality,
-        "quality1",
-        limits,
-    )
-    .unwrap();
-    let proof = EvidenceProofRef::try_new(
-        "proof1",
-        "schema1",
-        "extractor1",
-        "raw1",
-        "accepted1",
-        limits,
-    )
-    .unwrap();
+    let temporal =
+        Box::leak(Box::new(draft.validate(TemporalProfile::PublishedObservation).unwrap()));
+    let quality = if lower == upper { TimeQuality::Exact } else { TimeQuality::Bounded };
+    let bounds =
+        TimeBounds::try_new(Some(time(lower)), Some(time(upper)), quality, "quality1", limits)
+            .unwrap();
+    let proof =
+        EvidenceProofRef::try_new("proof1", "schema1", "extractor1", "raw1", "accepted1", limits)
+            .unwrap();
     let evidence =
         SourceVisibilityEvidenceRef::try_new(identity, "source1", bounds, proof, limits).unwrap();
     let payload_ref = if operation == RevisionOperation::Upsert {
@@ -257,14 +230,9 @@ fn system_version_at(
         limits,
     )
     .unwrap();
-    let available_bounds = TimeBounds::try_new(
-        Some(time(16)),
-        Some(time(16)),
-        TimeQuality::Exact,
-        "quality1",
-        limits,
-    )
-    .unwrap();
+    let available_bounds =
+        TimeBounds::try_new(Some(time(16)), Some(time(16)), TimeQuality::Exact, "quality1", limits)
+            .unwrap();
     let receipts = Box::leak(Box::new([ReceiptEvidenceRef::try_new(
         base.identity(),
         "receiver1",
@@ -315,38 +283,19 @@ fn system_version_at(
 fn tp_t061_065_081_future_and_uncertain_cannot_displace_known_revision() {
     let old = version(b"cpi", b"v1", 1, 10, RevisionOperation::Upsert);
     let future = version(b"cpi", b"v2", 2, 30, RevisionOperation::Upsert);
-    let ctx = context(
-        20,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
-    assert!(matches!(
-        evaluate_visibility(future, ctx).unwrap(),
-        VisibilityDecision::NotVisible(_)
-    ));
+    let ctx = context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
+    assert!(matches!(evaluate_visibility(future, ctx).unwrap(), VisibilityDecision::NotVisible(_)));
     let keys = [old.identity().fact_key()];
     let candidates = [future, old];
-    let selected = select_fact_as_of(
-        &candidates,
-        coverage(&keys, 20, CoverageState::Complete),
-        ctx,
-    )
-    .unwrap();
+    let selected =
+        select_fact_as_of(&candidates, coverage(&keys, 20, CoverageState::Complete), ctx).unwrap();
     assert!(
         matches!(selected, FactOutcome::Selected { version, .. } if version.revision_id().as_bytes() == b"v1")
     );
-    let early = context(
-        1,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let early = context(1, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     assert!(matches!(
-        select_fact_as_of(
-            &[future, old],
-            coverage(&keys, 1, CoverageState::Complete),
-            early
-        )
-        .unwrap(),
+        select_fact_as_of(&[future, old], coverage(&keys, 1, CoverageState::Complete), early)
+            .unwrap(),
         FactOutcome::NoVisibleVersion { .. }
     ));
     let uncertain = version_bounds(b"cpi", b"v3", 3, 20, 15, 25, RevisionOperation::Upsert);
@@ -355,11 +304,7 @@ fn tp_t061_065_081_future_and_uncertain_cannot_displace_known_revision() {
         VisibilityDecision::Indeterminate(_)
     ));
     assert!(matches!(
-        select_fact_as_of(
-            &[old, uncertain],
-            coverage(&keys, 20, CoverageState::Complete),
-            ctx
-        ),
+        select_fact_as_of(&[old, uncertain], coverage(&keys, 20, CoverageState::Complete), ctx),
         Err(PitError::IndeterminateSelection)
     ));
 }
@@ -370,11 +315,7 @@ fn tp_t082_083_withdraw_and_restore_follow_visible_order() {
     let withdrawal = version(b"key", b"v2", 2, 20, RevisionOperation::Withdraw);
     let restored = version(b"key", b"v3", 3, 30, RevisionOperation::Upsert);
     let keys = [old.identity().fact_key()];
-    let at25 = context(
-        25,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let at25 = context(25, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     assert!(matches!(
         select_fact_as_of(
             &[restored, old, withdrawal],
@@ -384,11 +325,7 @@ fn tp_t082_083_withdraw_and_restore_follow_visible_order() {
         .unwrap(),
         FactOutcome::Withdrawn { .. }
     ));
-    let at35 = context(
-        35,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let at35 = context(35, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     assert!(
         matches!(select_fact_as_of(&[withdrawal, restored, old], coverage(&keys, 35, CoverageState::Complete), at35).unwrap(), FactOutcome::Selected { version, .. } if version.revision_id().as_bytes() == b"v3")
     );
@@ -399,11 +336,7 @@ fn tp_t080_086_incomplete_or_cross_fact_inputs_fail_strictly() {
     let a = version(b"a", b"v1", 1, 10, RevisionOperation::Upsert);
     let b = version(b"b", b"v1", 1, 10, RevisionOperation::Upsert);
     let keys = [a.identity().fact_key(), b.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::AllFacts,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::AllFacts, RevisionOrderPolicy::AuthoritativeSequence);
     let candidates = [b, a];
     let result = select_facts_as_of(
         QueryInputRef {
@@ -449,18 +382,10 @@ fn tp_t057_equal_ordinals_for_distinct_revisions_are_ambiguous() {
     let first = version(b"order-conflict", b"v1", 1, 10, RevisionOperation::Upsert);
     let second = version(b"order-conflict", b"v2", 1, 11, RevisionOperation::Upsert);
     let keys = [first.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     for candidates in [[first, second], [second, first]] {
         assert!(matches!(
-            select_fact_as_of(
-                &candidates,
-                coverage(&keys, 20, CoverageState::Complete),
-                ctx
-            ),
+            select_fact_as_of(&candidates, coverage(&keys, 20, CoverageState::Complete), ctx),
             Err(PitError::AmbiguousRevisionOrder)
         ));
     }
@@ -476,18 +401,10 @@ fn tp_t058_distinct_order_scopes_cannot_compare_ordinals() {
         second.source_evidence(),
     );
     let keys = [first.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     for candidates in [[first, second], [second, first]] {
         assert!(matches!(
-            select_fact_as_of(
-                &candidates,
-                coverage(&keys, 20, CoverageState::Complete),
-                ctx
-            ),
+            select_fact_as_of(&candidates, coverage(&keys, 20, CoverageState::Complete), ctx),
             Err(PitError::IncomparableOrderScope)
         ));
     }
@@ -503,25 +420,13 @@ fn tp_t089_ambiguous_fact_fails_the_entire_batch() {
         select_fact_as_of(
             &[good],
             coverage(&good_key, 20, CoverageState::Complete),
-            context(
-                20,
-                OutputScope::SingleFact,
-                RevisionOrderPolicy::AuthoritativeSequence
-            )
+            context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence)
         ),
         Ok(FactOutcome::Selected { .. })
     ));
     let keys = [good.identity().fact_key(), first.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::AllFacts,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
-    for candidates in [
-        [good, first, second],
-        [second, good, first],
-        [first, second, good],
-    ] {
+    let ctx = context(20, OutputScope::AllFacts, RevisionOrderPolicy::AuthoritativeSequence);
+    for candidates in [[good, first, second], [second, good, first], [first, second, good]] {
         assert!(matches!(
             select_facts_as_of(
                 QueryInputRef {
@@ -618,11 +523,7 @@ fn 缺来源证据时明确未来声明仍不可见() {
     assert!(matches!(
         evaluate_visibility(
             missing,
-            context(
-                20,
-                OutputScope::SingleFact,
-                RevisionOrderPolicy::AuthoritativeSequence
-            )
+            context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence)
         ),
         Ok(VisibilityDecision::NotVisible(_))
     ));
@@ -758,11 +659,7 @@ fn 查询策略重新约束证据数量且行政诊断独立显式请求() {
     let old = version(b"audit", b"v1", 1, 10, RevisionOperation::Upsert);
     let future = version(b"audit", b"v2", 2, 30, RevisionOperation::Upsert);
     let keys = [old.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     let candidates = [old, future];
     let diagnostics = inspect_candidates(
         QueryInputRef {
@@ -773,17 +670,11 @@ fn 查询策略重新约束证据数量且行政诊断独立显式请求() {
     )
     .unwrap();
     assert_eq!(diagnostics.entries.len(), 2);
-    assert!(matches!(
-        diagnostics.entries[1].visibility,
-        VisibilityDecision::NotVisible(_)
-    ));
+    assert!(matches!(diagnostics.entries[1].visibility, VisibilityDecision::NotVisible(_)));
 
     let base = version(b"limited", b"v1", 1, 10, RevisionOperation::Upsert);
     let first = system_version(&base, "rx1", 15);
-    let events = Box::leak(Box::new([
-        first.system_evidence()[0],
-        first.system_evidence()[0],
-    ]));
+    let events = Box::leak(Box::new([first.system_evidence()[0], first.system_evidence()[0]]));
     let two = with_system_evidence(&base, first.receipts(), events, &limits()).unwrap();
     let narrow = ResourceLimits::try_new(128, 1, 8, 128, 16, 32, 32, 16, 65536).unwrap();
     let original = system_context(20, 1);
@@ -825,10 +716,7 @@ fn 查询策略重新约束证据数量且行政诊断独立显式请求() {
         &limits(),
     )
     .unwrap();
-    assert!(matches!(
-        evaluate_visibility(two, narrow_context),
-        Err(PitError::LimitExceeded)
-    ));
+    assert!(matches!(evaluate_visibility(two, narrow_context), Err(PitError::LimitExceeded)));
     assert!(matches!(
         select_fact_as_of(&[two], limited_coverage, narrow_context),
         Err(PitError::LimitExceeded)
@@ -858,18 +746,10 @@ fn 同一来源证据身份的矛盾内容拒绝选版() {
     .unwrap();
     let changed = with_order(&base, base.revision_order(), Some(conflicting_source));
     let keys = [base.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     for candidates in [[base, changed], [changed, base]] {
         assert!(matches!(
-            select_fact_as_of(
-                &candidates,
-                coverage(&keys, 20, CoverageState::Complete),
-                ctx
-            ),
+            select_fact_as_of(&candidates, coverage(&keys, 20, CoverageState::Complete), ctx),
             Err(PitError::EvidenceMismatch)
         ));
     }
@@ -909,10 +789,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
     let digest = DigestRef::try_new("sha256-v1", b"chain", &limits()).unwrap();
     let root = with_order(
         &v1,
-        RevisionOrderRef::LinearSupersedes {
-            predecessor: None,
-            chain_digest: digest,
-        },
+        RevisionOrderRef::LinearSupersedes { predecessor: None, chain_digest: digest },
         v1.source_evidence(),
     );
     let child = with_order(
@@ -932,11 +809,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
         v3.source_evidence(),
     );
     let key = [v1.identity().fact_key()];
-    let ctx = context(
-        40,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::LinearSupersedes,
-    );
+    let ctx = context(40, OutputScope::SingleFact, RevisionOrderPolicy::LinearSupersedes);
     assert!(
         matches!(select_fact_as_of(&[child, root], coverage(&key, 40, CoverageState::Complete), ctx).unwrap(), FactOutcome::Selected { version, .. } if version.revision_id().as_bytes() == b"v2")
     );
@@ -952,11 +825,7 @@ fn tp_t059_060_070_missing_proof_and_invalid_chain_fail_closed() {
     assert!(matches!(
         evaluate_visibility(
             unproven,
-            context(
-                40,
-                OutputScope::SingleFact,
-                RevisionOrderPolicy::AuthoritativeSequence
-            )
+            context(40, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence)
         )
         .unwrap(),
         VisibilityDecision::Indeterminate(_)
@@ -968,19 +837,10 @@ fn tp_t087_same_revision_can_accumulate_independent_accepted_proof() {
     let proven = version(b"dup", b"v1", 1, 10, RevisionOperation::Upsert);
     let missing_proof = with_order(&proven, proven.revision_order(), None);
     let key = [proven.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     let candidates = [missing_proof, proven];
     assert!(matches!(
-        select_fact_as_of(
-            &candidates,
-            coverage(&key, 20, CoverageState::Complete),
-            ctx
-        )
-        .unwrap(),
+        select_fact_as_of(&candidates, coverage(&key, 20, CoverageState::Complete), ctx).unwrap(),
         FactOutcome::Selected { .. }
     ));
 }
@@ -1017,11 +877,7 @@ fn tp_t116_working_budget_rejects_before_allocating_selection_index() {
         })
         .unwrap();
         assert!(matches!(
-            select_fact_as_of(
-                &[candidate],
-                coverage(&key, 20, CoverageState::Complete),
-                ctx
-            ),
+            select_fact_as_of(&[candidate], coverage(&key, 20, CoverageState::Complete), ctx),
             Err(PitError::LimitExceeded)
         ));
     }
@@ -1055,37 +911,22 @@ fn tp_t116_working_budget_rejects_before_allocating_selection_index() {
     let b = version(b"limited2", b"v2", 2, 11, RevisionOperation::Upsert);
     let two_keys = [a.identity().fact_key()];
     assert!(matches!(
-        select_fact_as_of(
-            &[a, b],
-            coverage(&two_keys, 20, CoverageState::Complete),
-            few_ctx
-        ),
+        select_fact_as_of(&[a, b], coverage(&two_keys, 20, CoverageState::Complete), few_ctx),
         Err(PitError::LimitExceeded)
     ));
     // 超键长上限 → LimitExceeded（构造期即拒绝）。
-    assert!(matches!(
-        FactKeyRef::try_new(&[0u8; 129], &limits()),
-        Err(PitError::LimitExceeded)
-    ));
+    assert!(matches!(FactKeyRef::try_new(&[0u8; 129], &limits()), Err(PitError::LimitExceeded)));
     // 超链深上限 → LimitExceeded（不无限递归）。
     let digest = DigestRef::try_new("sha256-v1", b"t116-chain", &limits()).unwrap();
     let mut nodes = Vec::new();
     let mut prev = None;
     for i in 1..=10u64 {
         let rev: &'static [u8] = Box::leak(format!("v{i}").into_boxed_str()).as_bytes();
-        let candidate = version(
-            b"t116chain",
-            rev,
-            i,
-            10 + i.cast_signed(),
-            RevisionOperation::Upsert,
-        );
+        let candidate =
+            version(b"t116chain", rev, i, 10 + i.cast_signed(), RevisionOperation::Upsert);
         let linked = with_order(
             &candidate,
-            RevisionOrderRef::LinearSupersedes {
-                predecessor: prev,
-                chain_digest: digest,
-            },
+            RevisionOrderRef::LinearSupersedes { predecessor: prev, chain_digest: digest },
             candidate.source_evidence(),
         );
         prev = Some(candidate.identity().revision_id());
@@ -1118,11 +959,7 @@ fn tp_t116_working_budget_rejects_before_allocating_selection_index() {
     })
     .unwrap();
     assert!(matches!(
-        select_fact_as_of(
-            &nodes,
-            coverage(&chain_keys, 40, CoverageState::Complete),
-            shallow_ctx
-        ),
+        select_fact_as_of(&nodes, coverage(&chain_keys, 40, CoverageState::Complete), shallow_ctx),
         Err(PitError::LimitExceeded)
     ));
     // 超每事实版本数上限 → LimitExceeded（不裁剪伪成功）。
@@ -1163,14 +1000,8 @@ fn tp_t116_working_budget_rejects_before_allocating_selection_index() {
         Err(PitError::LimitExceeded)
     ));
     // ResourceUnavailable 分类存在且与 LimitExceeded 区分（机器码不同）。
-    assert_ne!(
-        PitError::ResourceUnavailable.code(),
-        PitError::LimitExceeded.code()
-    );
-    assert_eq!(
-        PitError::ResourceUnavailable.code(),
-        "PIT_RESOURCE_UNAVAILABLE"
-    );
+    assert_ne!(PitError::ResourceUnavailable.code(), PitError::LimitExceeded.code());
+    assert_eq!(PitError::ResourceUnavailable.code(), "PIT_RESOURCE_UNAVAILABLE");
     assert_eq!(PitError::LimitExceeded.code(), "PIT_LIMIT");
     // 可注入的预留失败路径存在：`try_reserve_exact` 的失败映射到 ResourceUnavailable。
     // 全局分配器对 Rust 是 fatal 的（handle_alloc_error 直接 abort），
@@ -1187,20 +1018,13 @@ fn tp_partial_ambiguous_fact_fails_only_its_key() {
     let first = version(b"b", b"v1", 1, 10, RevisionOperation::Upsert);
     let second = version(b"b", b"v2", 1, 11, RevisionOperation::Upsert);
     let keys = [good.identity().fact_key(), first.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::AllFacts,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::AllFacts, RevisionOrderPolicy::AuthoritativeSequence);
     let candidates = [second, good, first];
     let input = QueryInputRef {
         candidates: &candidates,
         coverage: coverage(&keys, 20, CoverageState::Complete),
     };
-    assert!(matches!(
-        select_facts_as_of(input, ctx),
-        Err(PitError::AmbiguousRevisionOrder)
-    ));
+    assert!(matches!(select_facts_as_of(input, ctx), Err(PitError::AmbiguousRevisionOrder)));
     let partial = select_facts_as_of_partial(input, ctx).unwrap();
     assert_eq!(partial.outcomes.len(), 1);
     assert!(
@@ -1218,20 +1042,13 @@ fn tp_partial_indeterminate_fact_isolated_from_batch() {
     let old = version(b"b", b"v1", 1, 10, RevisionOperation::Upsert);
     let uncertain = version_bounds(b"b", b"v2", 2, 20, 15, 25, RevisionOperation::Upsert);
     let keys = [good.identity().fact_key(), old.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::AllFacts,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::AllFacts, RevisionOrderPolicy::AuthoritativeSequence);
     let candidates = [good, old, uncertain];
     let input = QueryInputRef {
         candidates: &candidates,
         coverage: coverage(&keys, 20, CoverageState::Complete),
     };
-    assert!(matches!(
-        select_facts_as_of(input, ctx),
-        Err(PitError::IndeterminateSelection)
-    ));
+    assert!(matches!(select_facts_as_of(input, ctx), Err(PitError::IndeterminateSelection)));
     let partial = select_facts_as_of_partial(input, ctx).unwrap();
     assert_eq!(partial.outcomes.len(), 1);
     assert!(
@@ -1250,11 +1067,7 @@ fn tp_partial_failures_are_sorted_and_undeclared_keys_fail_their_own_key() {
     let a1 = version(b"a", b"v1", 1, 10, RevisionOperation::Upsert);
     let a2 = version(b"a", b"v2", 1, 11, RevisionOperation::Upsert);
     let keys = [a1.identity().fact_key(), z1.identity().fact_key()];
-    let ctx = context(
-        20,
-        OutputScope::AllFacts,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::AllFacts, RevisionOrderPolicy::AuthoritativeSequence);
     let candidates = [z2, a2, z1, a1];
     let partial = select_facts_as_of_partial(
         QueryInputRef {
@@ -1278,10 +1091,7 @@ fn tp_partial_failures_are_sorted_and_undeclared_keys_fail_their_own_key() {
         candidates: &mixed,
         coverage: coverage(&good_keys, 20, CoverageState::Complete),
     };
-    assert!(matches!(
-        select_facts_as_of(input, ctx),
-        Err(PitError::ContextMismatch)
-    ));
+    assert!(matches!(select_facts_as_of(input, ctx), Err(PitError::ContextMismatch)));
     let partial = select_facts_as_of_partial(input, ctx).unwrap();
     assert_eq!(partial.outcomes.len(), 1);
     assert!(
@@ -1298,11 +1108,7 @@ fn tp_partial_query_level_errors_still_fail_closed() {
     let b = version(b"b", b"v1", 1, 10, RevisionOperation::Upsert);
     let keys = [a.identity().fact_key(), b.identity().fact_key()];
     let candidates = [a, b];
-    let ctx = context(
-        20,
-        OutputScope::AllFacts,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let ctx = context(20, OutputScope::AllFacts, RevisionOrderPolicy::AuthoritativeSequence);
     // 覆盖不完整：查询级错误，宽松入口同样整体 Err。
     assert!(matches!(
         select_facts_as_of_partial(
@@ -1315,11 +1121,7 @@ fn tp_partial_query_level_errors_still_fail_closed() {
         Err(PitError::IncompleteCandidateSet)
     ));
     // SingleFact scope：入口合同不符，整体 Err。
-    let single = context(
-        20,
-        OutputScope::SingleFact,
-        RevisionOrderPolicy::AuthoritativeSequence,
-    );
+    let single = context(20, OutputScope::SingleFact, RevisionOrderPolicy::AuthoritativeSequence);
     assert!(matches!(
         select_facts_as_of_partial(
             QueryInputRef {

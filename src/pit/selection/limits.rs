@@ -14,18 +14,10 @@ pub(in crate::pit) fn validate_query_limits(
     let limits = context.policy().limits();
     let max = limits.max_identity_bytes();
     let check = |value: &[u8]| -> Result<(), PitError> {
-        if value.len() > max {
-            Err(PitError::LimitExceeded)
-        } else {
-            Ok(())
-        }
+        if value.len() > max { Err(PitError::LimitExceeded) } else { Ok(()) }
     };
     let snapshot = context.dataset_snapshot();
-    for value in [
-        snapshot.id(),
-        snapshot.manifest_ref(),
-        snapshot.schema_version(),
-    ] {
+    for value in [snapshot.id(), snapshot.manifest_ref(), snapshot.schema_version()] {
         check(value.as_bytes())?;
     }
     for value in [
@@ -71,11 +63,7 @@ pub(in crate::pit) fn validate_version_limits(
     max_evidence: usize,
 ) -> Result<(), PitError> {
     let check = |value: &[u8]| -> Result<(), PitError> {
-        if value.len() > max {
-            Err(PitError::LimitExceeded)
-        } else {
-            Ok(())
-        }
+        if value.len() > max { Err(PitError::LimitExceeded) } else { Ok(()) }
     };
     if version.receipts().len() > max_evidence || version.system_evidence().len() > max_evidence {
         return Err(PitError::LimitExceeded);
@@ -98,18 +86,15 @@ pub(in crate::pit) fn validate_version_limits(
     }
     match version.source_release() {
         SourceReleaseRequirement::Required => {}
-        SourceReleaseRequirement::NotApplicable {
-            authority_profile_contract_ref,
-        } => check(authority_profile_contract_ref.as_bytes())?,
+        SourceReleaseRequirement::NotApplicable { authority_profile_contract_ref } => {
+            check(authority_profile_contract_ref.as_bytes())?;
+        }
     }
     match version.revision_order() {
         RevisionOrderRef::AuthoritativeSequence { order_scope, .. } => {
             check(order_scope.as_bytes())?;
         }
-        RevisionOrderRef::LinearSupersedes {
-            chain_digest,
-            predecessor,
-        } => {
+        RevisionOrderRef::LinearSupersedes { chain_digest, predecessor } => {
             check(chain_digest.algorithm_version().as_bytes())?;
             check(chain_digest.as_bytes())?;
             if let Some(previous) = predecessor {
@@ -122,11 +107,7 @@ pub(in crate::pit) fn validate_version_limits(
         validate_evidence_refs(source.bounds(), source.proof(), max)?;
     }
     for receipt in version.receipts() {
-        for value in [
-            receipt.receiver_boundary(),
-            receipt.receiver_epoch(),
-            receipt.receipt_id(),
-        ] {
+        for value in [receipt.receiver_boundary(), receipt.receiver_epoch(), receipt.receipt_id()] {
             check(value.as_bytes())?;
         }
         validate_evidence_refs(receipt.received_bounds(), receipt.proof(), max)?;

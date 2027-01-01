@@ -36,14 +36,8 @@ fn 界限不能冒充精确证据() -> Result<(), Box<dyn std::error::Error>> {
         bounded.at(time(20), EvidenceAcceptance::ConservativeBounds),
         TimeDecision::ProvenByCutoff
     );
-    assert_eq!(
-        bounded.at(time(20), EvidenceAcceptance::ExactOnly),
-        TimeDecision::Indeterminate
-    );
-    assert_eq!(
-        bounded.at(time(9), EvidenceAcceptance::ExactOnly),
-        TimeDecision::NotYetVisible
-    );
+    assert_eq!(bounded.at(time(20), EvidenceAcceptance::ExactOnly), TimeDecision::Indeterminate);
+    assert_eq!(bounded.at(time(9), EvidenceAcceptance::ExactOnly), TimeDecision::NotYetVisible);
     assert_eq!(
         TimeBounds::try_new(
             Some(time(20)),
@@ -122,14 +116,8 @@ fn 历史切片必须同时匹配边界代次分区和截止点() -> Result<(), 
         &limits,
     )?;
     assert!(cut.contains(event, "consumer-a", time(10))?);
-    assert_eq!(
-        cut.contains(event, "consumer-a", time(11)),
-        Err(PitError::UnprovenSystemCut)
-    );
-    assert_eq!(
-        cut.contains(event, "consumer-b", time(10)),
-        Err(PitError::UnprovenSystemCut)
-    );
+    assert_eq!(cut.contains(event, "consumer-a", time(11)), Err(PitError::UnprovenSystemCut));
+    assert_eq!(cut.contains(event, "consumer-b", time(10)), Err(PitError::UnprovenSystemCut));
     let before = CutPartitionRef::try_new("part-1", "epoch-a", 1, &limits)?;
     let old_partitions = [before];
     let old_cut = SystemKnowledgeCutRef::try_new(

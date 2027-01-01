@@ -18,26 +18,16 @@ pub(super) fn validate_evidence_identity(
     let (source_count, receipt_count, event_count) = input
         .candidates
         .iter()
-        .try_fold(
-            (0_usize, 0_usize, 0_usize),
-            |(source, receipt, event), version| {
-                Some((
-                    source.checked_add(usize::from(version.source_evidence().is_some()))?,
-                    receipt.checked_add(if system { version.receipts().len() } else { 0 })?,
-                    event.checked_add(if system {
-                        version.system_evidence().len()
-                    } else {
-                        0
-                    })?,
-                ))
-            },
-        )
+        .try_fold((0_usize, 0_usize, 0_usize), |(source, receipt, event), version| {
+            Some((
+                source.checked_add(usize::from(version.source_evidence().is_some()))?,
+                receipt.checked_add(if system { version.receipts().len() } else { 0 })?,
+                event.checked_add(if system { version.system_evidence().len() } else { 0 })?,
+            ))
+        })
         .ok_or(PitError::LimitExceeded)?;
     let scratch_bytes = source_count
-        .checked_mul(std::mem::size_of::<(
-            FactVersionIdRef<'_>,
-            SourceVisibilityEvidenceRef<'_>,
-        )>())
+        .checked_mul(std::mem::size_of::<(FactVersionIdRef<'_>, SourceVisibilityEvidenceRef<'_>)>())
         .and_then(|value| {
             value.checked_add(
                 receipt_count.checked_mul(std::mem::size_of::<ReceiptEvidenceRef<'_>>())?,
@@ -50,32 +40,20 @@ pub(super) fn validate_evidence_identity(
         })
         .ok_or(PitError::LimitExceeded)?;
     if reserved_bytes
-        .checked_add(
-            scratch_bytes
-                .checked_mul(2)
-                .ok_or(PitError::LimitExceeded)?,
-        )
+        .checked_add(scratch_bytes.checked_mul(2).ok_or(PitError::LimitExceeded)?)
         .is_none_or(|bytes| bytes > context.policy().limits().max_working_bytes())
     {
         return Err(PitError::LimitExceeded);
     }
     let mut sources = Vec::new();
-    sources
-        .try_reserve_exact(source_count)
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    sources.try_reserve_exact(source_count).map_err(|_| PitError::ResourceUnavailable)?;
     let mut receipts = Vec::new();
-    receipts
-        .try_reserve_exact(receipt_count)
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    receipts.try_reserve_exact(receipt_count).map_err(|_| PitError::ResourceUnavailable)?;
     let mut events = Vec::new();
-    events
-        .try_reserve_exact(event_count)
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    events.try_reserve_exact(event_count).map_err(|_| PitError::ResourceUnavailable)?;
     for version in input.candidates {
         if let Some(source) = version.source_evidence()
-            && source
-                .bounds()
-                .at(context.known_at(), context.policy().evidence_acceptance())
+            && source.bounds().at(context.known_at(), context.policy().evidence_acceptance())
                 != TimeDecision::NotYetVisible
         {
             sources.push((version.identity(), source));
@@ -96,11 +74,7 @@ pub(super) fn validate_evidence_identity(
         a_id.fact_key()
             .as_bytes()
             .cmp(b_id.fact_key().as_bytes())
-            .then_with(|| {
-                a_id.revision_id()
-                    .as_bytes()
-                    .cmp(b_id.revision_id().as_bytes())
-            })
+            .then_with(|| a_id.revision_id().as_bytes().cmp(b_id.revision_id().as_bytes()))
             .then_with(|| a.proof().evidence_id().cmp(b.proof().evidence_id()))
     });
     if sources.windows(2).any(|pair| {
@@ -114,11 +88,7 @@ pub(super) fn validate_evidence_identity(
         return Err(PitError::EvidenceMismatch);
     }
     receipts.sort_unstable_by_key(|item| {
-        (
-            item.receiver_boundary(),
-            item.receiver_epoch(),
-            item.receipt_id(),
-        )
+        (item.receiver_boundary(), item.receiver_epoch(), item.receipt_id())
     });
     if receipts.windows(2).any(|pair| {
         let (a, b) = (pair[0], pair[1]);
@@ -141,12 +111,7 @@ pub(super) fn validate_evidence_identity(
         return Err(PitError::EvidenceMismatch);
     }
     events.sort_unstable_by_key(|item| {
-        (
-            item.consumer_boundary(),
-            item.log_epoch(),
-            item.partition(),
-            item.cursor(),
-        )
+        (item.consumer_boundary(), item.log_epoch(), item.partition(), item.cursor())
     });
     if events.windows(2).any(|pair| {
         let (a, b) = (pair[0], pair[1]);

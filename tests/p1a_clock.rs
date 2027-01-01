@@ -52,10 +52,7 @@ struct ManualMonotonicClock {
 
 impl ManualMonotonicClock {
     fn new() -> Self {
-        Self {
-            anchor: Instant::now(),
-            elapsed: Mutex::new(Duration::ZERO),
-        }
+        Self { anchor: Instant::now(), elapsed: Mutex::new(Duration::ZERO) }
     }
 
     fn advance(&self, delta: i128) -> Result<(), TimeError> {
@@ -66,9 +63,7 @@ impl ManualMonotonicClock {
         }
         let nanos = u64::try_from(next).map_err(|_| TimeError::Overflow)?;
         let duration = Duration::from_nanos(nanos);
-        self.anchor
-            .checked_add(duration)
-            .ok_or(TimeError::Overflow)?;
+        self.anchor.checked_add(duration).ok_or(TimeError::Overflow)?;
         *elapsed = duration;
         Ok(())
     }
@@ -76,9 +71,7 @@ impl ManualMonotonicClock {
 
 impl MonotonicClock for ManualMonotonicClock {
     fn now(&self) -> Instant {
-        self.anchor
-            .checked_add(*self.elapsed.lock().unwrap())
-            .unwrap()
+        self.anchor.checked_add(*self.elapsed.lock().unwrap()).unwrap()
     }
 }
 
@@ -126,10 +119,7 @@ fn tp_t022_extreme_negative_system_time() {
     let result = UnixTimeNs::MIN.try_into_system_time();
     match result {
         Ok(system) => {
-            assert_eq!(
-                UnixTimeNs::try_from_system_time(system),
-                Ok(UnixTimeNs::MIN)
-            );
+            assert_eq!(UnixTimeNs::try_from_system_time(system), Ok(UnixTimeNs::MIN));
         }
         Err(error) => assert!(matches!(
             error,
@@ -152,10 +142,7 @@ fn tp_t024_system_time_out_of_range_is_explicit() {
     let result = UnixTimeNs::MAX.try_into_system_time();
     match result {
         Ok(system) => {
-            assert_eq!(
-                UnixTimeNs::try_from_system_time(system),
-                Ok(UnixTimeNs::MAX)
-            );
+            assert_eq!(UnixTimeNs::try_from_system_time(system), Ok(UnixTimeNs::MAX));
         }
         Err(error) => assert!(matches!(
             error,
@@ -184,10 +171,7 @@ fn tp_t026_monotonic_advance_rejects_backwards_and_overflow() {
     clock.advance(10).unwrap();
     assert_eq!(clock.now().duration_since(start), Duration::from_nanos(10));
     assert_eq!(clock.advance(-11), Err(TimeError::InvalidOrder));
-    assert_eq!(
-        clock.advance(i128::from(u64::MAX)),
-        Err(TimeError::Overflow)
-    );
+    assert_eq!(clock.advance(i128::from(u64::MAX)), Err(TimeError::Overflow));
 }
 
 #[test]
@@ -217,14 +201,8 @@ fn tp_t029_pit_does_not_read_now() {
     for source in PIT {
         assert!(!source.contains("now("), "PIT source reads now");
         assert!(!source.contains("::now"), "PIT source reads ::now");
-        assert!(
-            !source.contains("SystemTime::now"),
-            "PIT source reads SystemTime::now"
-        );
-        assert!(
-            !source.contains("Instant::now"),
-            "PIT source reads Instant::now"
-        );
+        assert!(!source.contains("SystemTime::now"), "PIT source reads SystemTime::now");
+        assert!(!source.contains("Instant::now"), "PIT source reads Instant::now");
     }
 }
 
