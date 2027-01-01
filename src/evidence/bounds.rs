@@ -7,10 +7,7 @@ use crate::unix_time::UnixTimeNs;
 use super::label;
 
 /// 时间区间的质量说明；`Exact` 要求上下界同一时刻。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭时间精度质量枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭时间精度质量枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeQuality {
     /// 调用方声明为同一精确时刻。
@@ -20,10 +17,7 @@ pub enum TimeQuality {
 }
 
 /// 截止点相对可用时刻的三态判断。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "三态封闭时间可见性判定枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "三态封闭时间可见性判定枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeDecision {
     /// 按已接受输入判定为不晚于截止点可用。
@@ -63,12 +57,7 @@ impl<'a> TimeBounds<'a> {
         if quality == TimeQuality::Exact && (lower.is_none() || lower != upper) {
             return Err(PitError::EvidenceMismatch);
         }
-        Ok(Self {
-            earliest_possible: lower,
-            definitely_available_by: upper,
-            quality,
-            quality_ref,
-        })
+        Ok(Self { earliest_possible: lower, definitely_available_by: upper, quality, quality_ref })
     }
 
     /// 最早可能已可用的时刻。
@@ -92,9 +81,7 @@ impl<'a> TimeBounds<'a> {
         if self.earliest_possible.is_some_and(|lower| lower > cutoff) {
             return TimeDecision::NotYetVisible;
         }
-        if self
-            .definitely_available_by
-            .is_some_and(|upper| upper <= cutoff)
+        if self.definitely_available_by.is_some_and(|upper| upper <= cutoff)
             && (acceptance == EvidenceAcceptance::ConservativeBounds
                 || self.quality == TimeQuality::Exact)
         {

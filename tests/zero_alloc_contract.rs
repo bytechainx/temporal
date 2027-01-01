@@ -44,17 +44,11 @@ static GLOBAL: CountingAlloc = CountingAlloc;
 
 /// 清零计数并返回清零前的读数。
 fn reset_counters() -> (usize, usize) {
-    (
-        ALLOC_COUNTER.swap(0, Ordering::SeqCst),
-        DEALLOC_COUNTER.swap(0, Ordering::SeqCst),
-    )
+    (ALLOC_COUNTER.swap(0, Ordering::SeqCst), DEALLOC_COUNTER.swap(0, Ordering::SeqCst))
 }
 
 fn counters() -> (usize, usize) {
-    (
-        ALLOC_COUNTER.load(Ordering::SeqCst),
-        DEALLOC_COUNTER.load(Ordering::SeqCst),
-    )
+    (ALLOC_COUNTER.load(Ordering::SeqCst), DEALLOC_COUNTER.load(Ordering::SeqCst))
 }
 
 #[test]
@@ -86,21 +80,13 @@ fn tp_t118_zero_alloc_basic_path_stack_only() {
     // 精度换算：非错误路径零堆分配。
     reset_counters();
     assert_eq!(
-        unix_ns_to_stored(
-            1_000_000,
-            TimePrecision::Microseconds,
-            PrecisionLossPolicy::Reject
-        )
-        .unwrap(),
+        unix_ns_to_stored(1_000_000, TimePrecision::Microseconds, PrecisionLossPolicy::Reject)
+            .unwrap(),
         1_000
     );
     assert_eq!(
-        unix_ns_to_stored(
-            1_000_000,
-            TimePrecision::Milliseconds,
-            PrecisionLossPolicy::Reject
-        )
-        .unwrap(),
+        unix_ns_to_stored(1_000_000, TimePrecision::Milliseconds, PrecisionLossPolicy::Reject)
+            .unwrap(),
         1
     );
     assert_eq!(
@@ -108,21 +94,12 @@ fn tp_t118_zero_alloc_basic_path_stack_only() {
         5
     );
     assert_eq!(
-        unix_ns_to_stored(
-            7,
-            TimePrecision::Seconds,
-            PrecisionLossPolicy::ExplicitTruncate
-        )
-        .unwrap(),
+        unix_ns_to_stored(7, TimePrecision::Seconds, PrecisionLossPolicy::ExplicitTruncate)
+            .unwrap(),
         0
     );
     assert_eq!(
-        unix_ns_to_stored(
-            -7,
-            TimePrecision::Seconds,
-            PrecisionLossPolicy::ExplicitFloor
-        )
-        .unwrap(),
+        unix_ns_to_stored(-7, TimePrecision::Seconds, PrecisionLossPolicy::ExplicitFloor).unwrap(),
         -1
     );
     let (allocations, deallocations) = counters();
@@ -135,10 +112,7 @@ fn tp_t118_zero_alloc_basic_path_stack_only() {
         unix_ns_to_stored(7, TimePrecision::Seconds, PrecisionLossPolicy::Reject),
         Err(PrecisionError::PrecisionLoss)
     );
-    assert_eq!(
-        UnixTimeNs::try_from_unix_seconds(i64::MAX),
-        Err(TimeError::Overflow)
-    );
+    assert_eq!(UnixTimeNs::try_from_unix_seconds(i64::MAX), Err(TimeError::Overflow));
     assert_eq!(
         UnixTimeNs::try_from_seconds_nanos(1, 1_000_000_000),
         Err(TimeError::InvalidSubsecond)
@@ -161,12 +135,7 @@ fn tp_t118_zero_alloc_basic_path_stack_only() {
     let nanos = 1_000_000_005;
     match UnixTimeNs::from_unix_nanos(nanos).try_into_system_time() {
         Ok(system) => {
-            assert_eq!(
-                UnixTimeNs::try_from_system_time(system)
-                    .unwrap()
-                    .as_unix_nanos(),
-                nanos
-            );
+            assert_eq!(UnixTimeNs::try_from_system_time(system).unwrap().as_unix_nanos(), nanos);
         }
         Err(other) => assert_eq!(
             other,

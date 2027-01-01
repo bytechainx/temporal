@@ -1,10 +1,7 @@
 use crate::{PrecisionError, TemporalError, UnixTimeNs};
 
 /// 时间存储单位的分辨率，不表示采样准确度。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "封闭时间分辨率枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "封闭时间分辨率枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TimePrecision {
     /// 整秒。
@@ -82,9 +79,7 @@ pub fn unix_ns_to_stored(
 ///
 /// 换算为纳秒超出 `i64` 范围时返回 [`PrecisionError::Overflow`]。
 pub fn stored_to_unix_ns(stored: i64, precision: TimePrecision) -> Result<i64, PrecisionError> {
-    stored
-        .checked_mul(precision.nanos_per_unit())
-        .ok_or(PrecisionError::Overflow)
+    stored.checked_mul(precision.nanos_per_unit()).ok_or(PrecisionError::Overflow)
 }
 
 /// 按明确损失策略投影，再还原到纳秒单位。
@@ -130,11 +125,7 @@ pub fn verify_projection(
 pub fn require_lossless_unix_ns(
     capabilities: TimeStorageCapabilities,
 ) -> Result<(), PrecisionError> {
-    if capabilities.lossless_unix_ns {
-        Ok(())
-    } else {
-        Err(PrecisionError::LosslessRequired)
-    }
+    if capabilities.lossless_unix_ns { Ok(()) } else { Err(PrecisionError::LosslessRequired) }
 }
 
 /// 对强类型 [`UnixTimeNs`] 按明确损失策略执行精度量化并返回对齐后的 [`UnixTimeNs`]。

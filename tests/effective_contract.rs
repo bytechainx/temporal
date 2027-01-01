@@ -22,13 +22,7 @@ fn assertion_version(
     limits: &ResourceLimits,
     snapshot: DatasetSnapshotRef<'static>,
 ) -> FactVersionRef<'static> {
-    assertion_revision(
-        key,
-        (b"v1", 1, 10, RevisionOperation::Upsert),
-        interval,
-        limits,
-        snapshot,
-    )
+    assertion_revision(key, (b"v1", 1, 10, RevisionOperation::Upsert), interval, limits, snapshot)
 }
 
 fn assertion_revision(
@@ -50,9 +44,7 @@ fn assertion_revision(
         revision_time: TimeField::Unknown,
         effective_time: TimeField::Known(interval.start()),
     };
-    let temporal = Box::leak(Box::new(
-        draft.validate(TemporalProfile::Announcement).unwrap(),
-    ));
+    let temporal = Box::leak(Box::new(draft.validate(TemporalProfile::Announcement).unwrap()));
     let bounds = TimeBounds::try_new(
         Some(time(release)),
         Some(time(release)),
@@ -61,15 +53,9 @@ fn assertion_revision(
         limits,
     )
     .unwrap();
-    let proof = EvidenceProofRef::try_new(
-        "proof1",
-        "schema1",
-        "extractor1",
-        "raw1",
-        "accepted1",
-        limits,
-    )
-    .unwrap();
+    let proof =
+        EvidenceProofRef::try_new("proof1", "schema1", "extractor1", "raw1", "accepted1", limits)
+            .unwrap();
     let evidence =
         SourceVisibilityEvidenceRef::try_new(identity, "source1", bounds, proof, limits).unwrap();
     FactVersionRef::try_new(
@@ -136,10 +122,7 @@ fn tp_t095_empty_complete_scope_has_no_active_state_even_for_future_valid_at() {
     )
     .unwrap();
     let input = EffectiveStateInputRef {
-        facts: QueryInputRef {
-            candidates: &[],
-            coverage,
-        },
+        facts: QueryInputRef { candidates: &[], coverage },
         assertions: &[],
         state_key: b"state1",
         state_policy_ref: "state-policy1",
@@ -184,12 +167,9 @@ fn tp_t091_092_093_096_097_announced_future_state_uses_half_open_intervals() {
         interpretation_ref: "interpretation1",
     })
     .unwrap();
-    let old_interval = Box::leak(Box::new(
-        EffectiveInterval::try_new(time(0), Some(time(30))).unwrap(),
-    ));
-    let future_interval = Box::leak(Box::new(
-        EffectiveInterval::try_new(time(30), None).unwrap(),
-    ));
+    let old_interval =
+        Box::leak(Box::new(EffectiveInterval::try_new(time(0), Some(time(30))).unwrap()));
+    let future_interval = Box::leak(Box::new(EffectiveInterval::try_new(time(30), None).unwrap()));
     let old = assertion_version(b"old", old_interval, &limits, snapshot);
     let future = assertion_version(b"future", future_interval, &limits, snapshot);
     let keys = [old.identity().fact_key(), future.identity().fact_key()];
@@ -220,10 +200,7 @@ fn tp_t091_092_093_096_097_announced_future_state_uses_half_open_intervals() {
         },
     ];
     let input = EffectiveStateInputRef {
-        facts: QueryInputRef {
-            candidates: &candidates,
-            coverage,
-        },
+        facts: QueryInputRef { candidates: &candidates, coverage },
         assertions: &assertions,
         state_key: b"state1",
         state_policy_ref: "state-policy1",
@@ -263,23 +240,13 @@ fn tp_t091_092_093_096_097_announced_future_state_uses_half_open_intervals() {
     assert!(
         matches!(at30, EffectiveStateResult::Active { outcome: FactOutcome::Selected { version, .. }, .. } if version.fact_key().as_bytes() == b"future")
     );
-    let overlap_interval = Box::leak(Box::new(
-        EffectiveInterval::try_new(time(25), None).unwrap(),
-    ));
+    let overlap_interval = Box::leak(Box::new(EffectiveInterval::try_new(time(25), None).unwrap()));
     let overlap = assertion_version(b"future", overlap_interval, &limits, snapshot);
     let overlap_candidates = [overlap, old];
-    let overlapping = [
-        assertions[0],
-        StateAssertionRef {
-            interval: *overlap_interval,
-            ..assertions[1]
-        },
-    ];
+    let overlapping =
+        [assertions[0], StateAssertionRef { interval: *overlap_interval, ..assertions[1] }];
     let conflict_input = EffectiveStateInputRef {
-        facts: QueryInputRef {
-            candidates: &overlap_candidates,
-            coverage,
-        },
+        facts: QueryInputRef { candidates: &overlap_candidates, coverage },
         assertions: &overlapping,
         ..input
     };
@@ -334,11 +301,8 @@ fn tp_t099_visible_withdrawal_does_not_revive_old_effective_state() {
         snapshot,
     );
     let keys = [old.identity().fact_key()];
-    let assertions = [StateAssertionRef {
-        fact_key: keys[0],
-        state_key: b"state1",
-        interval: *interval,
-    }];
+    let assertions =
+        [StateAssertionRef { fact_key: keys[0], state_key: b"state1", interval: *interval }];
     for candidates in [[old, withdrawn], [withdrawn, old]] {
         let evaluate = |known_at| {
             let coverage = CandidateCoverageRef::try_new(
@@ -356,10 +320,7 @@ fn tp_t099_visible_withdrawal_does_not_revive_old_effective_state() {
             .unwrap();
             select_effective_state_as_of(
                 EffectiveStateInputRef {
-                    facts: QueryInputRef {
-                        candidates: &candidates,
-                        coverage,
-                    },
+                    facts: QueryInputRef { candidates: &candidates, coverage },
                     assertions: &assertions,
                     state_key: b"state1",
                     state_policy_ref: "state-policy1",
@@ -376,9 +337,6 @@ fn tp_t099_visible_withdrawal_does_not_revive_old_effective_state() {
                 ..
             }) if version.revision_id().as_bytes() == b"v1"
         ));
-        assert!(matches!(
-            evaluate(25),
-            Ok(EffectiveStateResult::NoActiveState { .. })
-        ));
+        assert!(matches!(evaluate(25), Ok(EffectiveStateResult::NoActiveState { .. })));
     }
 }

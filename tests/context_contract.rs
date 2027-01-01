@@ -39,12 +39,9 @@ fn 查询必须显式绑定模式快照和覆盖() -> Result<(), Box<dyn std::er
     };
     let context = AsOfContext::try_new(parts)?;
     assert_eq!(
-        AsOfContext::try_new(AsOfContextParts {
-            source_scope: None,
-            ..parts
-        })
-        .err()
-        .ok_or(PitError::ContextMismatch)?,
+        AsOfContext::try_new(AsOfContextParts { source_scope: None, ..parts })
+            .err()
+            .ok_or(PitError::ContextMismatch)?,
         PitError::ContextMismatch
     );
     assert_eq!(
@@ -85,10 +82,7 @@ fn 查询必须显式绑定模式快照和覆盖() -> Result<(), Box<dyn std::er
         "accepted-v1",
         &limits,
     )?;
-    assert_eq!(
-        incomplete.validate_for(context),
-        Err(PitError::IncompleteCandidateSet)
-    );
+    assert_eq!(incomplete.validate_for(context), Err(PitError::IncompleteCandidateSet));
 
     let partition = CutPartitionRef::try_new("part-a", "epoch-a", 0, &limits)?;
     let partitions = [partition];
@@ -121,17 +115,12 @@ fn 查询必须显式绑定模式快照和覆盖() -> Result<(), Box<dyn std::er
         ..parts
     };
     assert_eq!(
-        AsOfContext::try_new(system_parts)
-            .err()
-            .ok_or(PitError::ContextMismatch)?,
+        AsOfContext::try_new(system_parts).err().ok_or(PitError::ContextMismatch)?,
         PitError::ContextMismatch
     );
     assert!(
-        AsOfContext::try_new(AsOfContextParts {
-            source_scope: Some("source-a"),
-            ..system_parts
-        })
-        .is_ok()
+        AsOfContext::try_new(AsOfContextParts { source_scope: Some("source-a"), ..system_parts })
+            .is_ok()
     );
     Ok(())
 }

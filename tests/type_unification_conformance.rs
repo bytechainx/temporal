@@ -1,8 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "集成测试允许断言式 unwrap/expect"
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, reason = "集成测试允许断言式 unwrap/expect")]
 //! 类型统一 Wave 1 一致性测试：`CivilDate` Display/FromStr、`UnixTimeNs` 显式精确/floor 转换与 `precision` 强类型包装。
 
 use std::str::FromStr;
@@ -97,85 +93,45 @@ fn unix_time_ns_exact_and_floor_conversions_across_negative_and_boundaries() {
     // 负 epoch floor：div_euclid 向负无穷取整，区别于向零截断
     assert_eq!(UnixTimeNs::from_unix_nanos(-1).to_unix_millis_exact(), None);
     assert_eq!(UnixTimeNs::from_unix_nanos(-1).to_unix_micros_exact(), None);
-    assert_eq!(
-        UnixTimeNs::from_unix_nanos(-1).to_unix_seconds_exact(),
-        None
-    );
+    assert_eq!(UnixTimeNs::from_unix_nanos(-1).to_unix_seconds_exact(), None);
     assert_eq!(UnixTimeNs::from_unix_nanos(-1).to_unix_millis_floor(), -1);
-    assert_eq!(
-        UnixTimeNs::from_unix_nanos(-1_000_000).to_unix_millis_exact(),
-        Some(-1)
-    );
-    assert_eq!(
-        UnixTimeNs::from_unix_nanos(-1_000_000).to_unix_millis_floor(),
-        -1
-    );
-    assert_eq!(
-        UnixTimeNs::from_unix_nanos(-1_000_001).to_unix_millis_exact(),
-        None
-    );
-    assert_eq!(
-        UnixTimeNs::from_unix_nanos(-1_000_001).to_unix_millis_floor(),
-        -2
-    );
+    assert_eq!(UnixTimeNs::from_unix_nanos(-1_000_000).to_unix_millis_exact(), Some(-1));
+    assert_eq!(UnixTimeNs::from_unix_nanos(-1_000_000).to_unix_millis_floor(), -1);
+    assert_eq!(UnixTimeNs::from_unix_nanos(-1_000_001).to_unix_millis_exact(), None);
+    assert_eq!(UnixTimeNs::from_unix_nanos(-1_000_001).to_unix_millis_floor(), -2);
 
     // 极值与构造溢出
     assert_eq!(UnixTimeNs::MIN.to_unix_millis_exact(), None);
     assert_eq!(UnixTimeNs::MIN.to_unix_micros_exact(), None);
     assert_eq!(UnixTimeNs::MIN.to_unix_seconds_exact(), None);
-    assert_eq!(
-        UnixTimeNs::MIN.to_unix_millis_floor(),
-        i64::MIN.div_euclid(1_000_000)
-    );
+    assert_eq!(UnixTimeNs::MIN.to_unix_millis_floor(), i64::MIN.div_euclid(1_000_000));
     assert_eq!(UnixTimeNs::MAX.to_unix_millis_exact(), None);
-    assert_eq!(
-        UnixTimeNs::MAX.to_unix_millis_floor(),
-        i64::MAX.div_euclid(1_000_000)
-    );
+    assert_eq!(UnixTimeNs::MAX.to_unix_millis_floor(), i64::MAX.div_euclid(1_000_000));
 
-    assert_eq!(
-        UnixTimeNs::try_from_unix_millis(i64::MAX),
-        Err(TimeError::Overflow)
-    );
-    assert_eq!(
-        UnixTimeNs::try_from_unix_millis(i64::MIN),
-        Err(TimeError::Overflow)
-    );
+    assert_eq!(UnixTimeNs::try_from_unix_millis(i64::MAX), Err(TimeError::Overflow));
+    assert_eq!(UnixTimeNs::try_from_unix_millis(i64::MIN), Err(TimeError::Overflow));
 }
 
 #[test]
 fn precision_typed_wrappers_quantize_and_require_lossless() {
     let aligned_ms = UnixTimeNs::try_from_unix_millis(-1_500).unwrap();
     assert_eq!(
-        quantize_time(
-            aligned_ms,
-            TimePrecision::Milliseconds,
-            PrecisionLossPolicy::Reject
-        ),
+        quantize_time(aligned_ms, TimePrecision::Milliseconds, PrecisionLossPolicy::Reject),
         Ok(aligned_ms)
     );
-    assert_eq!(
-        require_lossless_time(aligned_ms, TimePrecision::Milliseconds),
-        Ok(aligned_ms)
-    );
+    assert_eq!(require_lossless_time(aligned_ms, TimePrecision::Milliseconds), Ok(aligned_ms));
 
     // 非整毫秒：Reject 与 require_lossless_time 均拒绝
     let unaligned_neg = UnixTimeNs::from_unix_nanos(-1_500_000_001);
-    let err = quantize_time(
-        unaligned_neg,
-        TimePrecision::Milliseconds,
-        PrecisionLossPolicy::Reject,
-    )
-    .unwrap_err();
+    let err =
+        quantize_time(unaligned_neg, TimePrecision::Milliseconds, PrecisionLossPolicy::Reject)
+            .unwrap_err();
     assert_eq!(err, TemporalError::Precision(PrecisionError::PrecisionLoss));
     assert_eq!(err.code(), "PREC_LOSS_REJECTED");
 
     let lossless_err =
         require_lossless_time(unaligned_neg, TimePrecision::Milliseconds).unwrap_err();
-    assert_eq!(
-        lossless_err,
-        TemporalError::Precision(PrecisionError::PrecisionLoss)
-    );
+    assert_eq!(lossless_err, TemporalError::Precision(PrecisionError::PrecisionLoss));
 
     // ExplicitTruncate 向零截断 vs ExplicitFloor 向负无穷取整
     assert_eq!(
@@ -196,28 +152,16 @@ fn precision_typed_wrappers_quantize_and_require_lossless() {
     );
 
     // 极值 floor 溢出传播为 TemporalError::Precision(PrecisionError::Overflow)
-    let overflow_err = quantize_time(
-        UnixTimeNs::MIN,
-        TimePrecision::Seconds,
-        PrecisionLossPolicy::ExplicitFloor,
-    )
-    .unwrap_err();
-    assert_eq!(
-        overflow_err,
-        TemporalError::Precision(PrecisionError::Overflow)
-    );
+    let overflow_err =
+        quantize_time(UnixTimeNs::MIN, TimePrecision::Seconds, PrecisionLossPolicy::ExplicitFloor)
+            .unwrap_err();
+    assert_eq!(overflow_err, TemporalError::Precision(PrecisionError::Overflow));
     assert_eq!(overflow_err.code(), "PREC_OVERFLOW");
 
     // 纳秒精度恒等无损
-    for ts in [
-        UnixTimeNs::MIN,
-        UnixTimeNs::from_unix_nanos(-1),
-        UnixTimeNs::UNIX_EPOCH,
-        UnixTimeNs::MAX,
-    ] {
-        assert_eq!(
-            require_lossless_time(ts, TimePrecision::Nanoseconds),
-            Ok(ts)
-        );
+    for ts in
+        [UnixTimeNs::MIN, UnixTimeNs::from_unix_nanos(-1), UnixTimeNs::UNIX_EPOCH, UnixTimeNs::MAX]
+    {
+        assert_eq!(require_lossless_time(ts, TimePrecision::Nanoseconds), Ok(ts));
     }
 }
