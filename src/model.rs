@@ -5,10 +5,7 @@ use crate::observation::ObservationTime;
 use crate::unix_time::UnixTimeNs;
 
 /// 时间字段的三种明确状态。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "三态封闭时间字段枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "三态封闭时间字段枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TimeField<T> {
     /// 已知的时间值。

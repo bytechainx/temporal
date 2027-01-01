@@ -116,11 +116,7 @@ fn sample(revisions: usize) -> Result<u128, Box<dyn Error>> {
         )?);
     }
     let start = Instant::now();
-    black_box(select_fact_as_of(
-        black_box(&candidates),
-        coverage,
-        context,
-    )?);
+    black_box(select_fact_as_of(black_box(&candidates), coverage, context)?);
     Ok(start.elapsed().as_nanos())
 }
 

@@ -155,15 +155,9 @@ fn tp_t123_window_full_domain_span() {
 #[test]
 fn tp_t125_illegal_window_rejected_without_saturation() {
     // start == end → InvalidInterval。
-    assert_eq!(
-        AbsoluteTimeRange::try_new(time(10), time(10)),
-        Err(TemporalError::InvalidInterval)
-    );
+    assert_eq!(AbsoluteTimeRange::try_new(time(10), time(10)), Err(TemporalError::InvalidInterval));
     // start > end → InvalidInterval。
-    assert_eq!(
-        AbsoluteTimeRange::try_new(time(20), time(10)),
-        Err(TemporalError::InvalidInterval)
-    );
+    assert_eq!(AbsoluteTimeRange::try_new(time(20), time(10)), Err(TemporalError::InvalidInterval));
     // 端点相同但为极值时也拒绝（不因极值而饱和成合法）。
     assert_eq!(
         AbsoluteTimeRange::try_new(UnixTimeNs::MAX, UnixTimeNs::MAX),
@@ -201,14 +195,8 @@ fn tp_t126_sampled_observation_without_source_time() {
     ));
     // received_time 不被回填成 event_time/publication_time。
     assert_eq!(sampled.source_temporal().event_time(), &TimeField::Unknown);
-    assert_eq!(
-        sampled.source_temporal().publication_time(),
-        &TimeField::Unknown
-    );
-    assert_eq!(
-        sampled.source_temporal().effective_time(),
-        &TimeField::Unknown
-    );
+    assert_eq!(sampled.source_temporal().publication_time(), &TimeField::Unknown);
+    assert_eq!(sampled.source_temporal().effective_time(), &TimeField::Unknown);
     // 严格查询在无证据时不得给出 Selected。
     let coverage = temporal::CandidateCoverageRef::try_new(
         "authority1",
@@ -268,13 +256,8 @@ fn sampled_context(at: i64, profile: TemporalProfile) -> temporal::AsOfContext<'
 fn tp_t164_pure_logic_does_not_wait_or_read_now() {
     // 固定 fixture 模拟多年时间：只由显式参数决定，不读取系统时钟。
     let before = UnixTimeNs::from_unix_nanos(0);
-    let after = before
-        .checked_add(Duration::from_secs(365 * 24 * 60 * 60 * 5))
-        .unwrap();
-    assert_eq!(
-        after.as_unix_nanos(),
-        5 * 365 * 24 * 60 * 60 * 1_000_000_000
-    );
+    let after = before.checked_add(Duration::from_secs(365 * 24 * 60 * 60 * 5)).unwrap();
+    assert_eq!(after.as_unix_nanos(), 5 * 365 * 24 * 60 * 60 * 1_000_000_000);
     // 纯函数路径无 sleep：同一输入两次结果一致，耗时不受时钟影响。
     let first = before.duration_since(UnixTimeNs::UNIX_EPOCH).unwrap();
     let second = before.duration_since(UnixTimeNs::UNIX_EPOCH).unwrap();
@@ -318,15 +301,7 @@ fn tp_t177_independent_external_consumption() {
         .split("[dev-dependencies]")
         .next()
         .unwrap();
-    for forbidden in [
-        "workspace",
-        "testkit",
-        "configx",
-        "grpc",
-        "tonic",
-        "prost",
-        "kernel",
-    ] {
+    for forbidden in ["workspace", "testkit", "configx", "grpc", "tonic", "prost", "kernel"] {
         assert!(
             !deps.contains(forbidden),
             "production dependencies must not include {forbidden}: {deps}"
@@ -338,11 +313,7 @@ fn tp_t177_independent_external_consumption() {
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .collect();
-    assert_eq!(
-        production.len(),
-        1,
-        "unexpected production deps: {production:?}"
-    );
+    assert_eq!(production.len(), 1, "unexpected production deps: {production:?}");
     assert!(production[0].starts_with("thiserror"));
     // 单一类型身份：外部 crate 通过根路径消费同一 UnixTimeNs。
     let value = UnixTimeNs::from_unix_nanos(42);
@@ -351,10 +322,7 @@ fn tp_t177_independent_external_consumption() {
     assert_eq!(value, reparsed);
     // 无内部模块对外暴露。
     let lib = include_str!("../src/lib.rs");
-    assert!(
-        !lib.contains("pub mod "),
-        "internal modules must stay private"
-    );
+    assert!(!lib.contains("pub mod "), "internal modules must stay private");
     // 公开入口只从根路径 re-export。
     assert!(lib.contains("pub use clock::"));
     assert!(lib.contains("pub use unix_time::UnixTimeNs"));

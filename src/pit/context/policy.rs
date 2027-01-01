@@ -25,10 +25,7 @@ impl ResourceLimits {
     /// # Errors
     ///
     /// 当任意上限为 0 时返回 [`PitError::LimitExceeded`]。
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "冻结的公开构造器签名，参数对应九项显式资源上限"
-    )]
+    #[expect(clippy::too_many_arguments, reason = "冻结的公开构造器签名，参数对应九项显式资源上限")]
     pub fn try_new(
         max_identity_bytes: usize,
         max_evidence_per_version: usize,
@@ -106,10 +103,7 @@ impl ResourceLimits {
 }
 
 /// 来源历史知识或真实消费边界的历史知识。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭历史知识口径枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭历史知识口径枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KnowledgeBasis {
     /// 来源面向声明受众的历史发布知识。
@@ -119,10 +113,7 @@ pub enum KnowledgeBasis {
 }
 
 /// 时间界限接受方式。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭证据时间界限接受策略枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭证据时间界限接受策略枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EvidenceAcceptance {
     /// 只接受上下界同一时刻的声明。
@@ -132,10 +123,7 @@ pub enum EvidenceAcceptance {
 }
 
 /// 查询范围：单事实或完整事实集合。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭查询输出范围枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭查询输出范围枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputScope {
     /// 单个完整事实键。
@@ -145,10 +133,7 @@ pub enum OutputScope {
 }
 
 /// 本版允许的修订权威顺序模式。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭修订权威顺序策略枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭修订权威顺序策略枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RevisionOrderPolicy {
     /// 来源认可的序号顺序。

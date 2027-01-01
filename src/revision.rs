@@ -133,10 +133,7 @@ impl<'a> PayloadRef<'a> {
 }
 
 /// 当前事实版本的操作。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭版本操作枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭版本操作枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RevisionOperation {
     /// 当前修订提供完整有效值。
@@ -146,10 +143,7 @@ pub enum RevisionOperation {
 }
 
 /// 来源发布证明的明确适用规则。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭来源发布证明要求枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭来源发布证明要求枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceReleaseRequirement<'a> {
     /// 必须提供与当前候选绑定的来源发布证据引用。
@@ -162,10 +156,7 @@ pub enum SourceReleaseRequirement<'a> {
 }
 
 /// 来源或产品权威提供的修订顺序。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭修订顺序枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭修订顺序枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RevisionOrderRef<'a> {
     /// 同一个 order scope 内的非负来源序号。
@@ -310,9 +301,8 @@ impl<'a> FactVersionRef<'a> {
         {
             return Err(PitError::ContextMismatch);
         }
-        if let SourceReleaseRequirement::NotApplicable {
-            authority_profile_contract_ref,
-        } = parts.source_release
+        if let SourceReleaseRequirement::NotApplicable { authority_profile_contract_ref } =
+            parts.source_release
         {
             checked_label(authority_profile_contract_ref, limits.max_identity_bytes())?;
             if !matches!(
@@ -332,10 +322,8 @@ impl<'a> FactVersionRef<'a> {
         {
             return Err(PitError::LimitExceeded);
         }
-        if let RevisionOrderRef::LinearSupersedes {
-            predecessor: Some(previous),
-            ..
-        } = parts.revision_order
+        if let RevisionOrderRef::LinearSupersedes { predecessor: Some(previous), .. } =
+            parts.revision_order
             && previous == parts.identity.revision_id()
         {
             return Err(PitError::InvalidRevisionChain);

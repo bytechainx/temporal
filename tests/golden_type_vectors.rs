@@ -32,10 +32,7 @@ const SHA256_K: [u32; 64] = [
     0x748f_82ee, 0x78a5_636f, 0x84c8_7814, 0x8cc7_0208, 0x90be_fffa, 0xa450_6ceb, 0xbef9_a3f7, 0xc671_78f2,
 ];
 
-#[expect(
-    clippy::many_single_char_names,
-    reason = "SHA-256 FIPS 180-4 标准工作寄存器命名"
-)]
+#[expect(clippy::many_single_char_names, reason = "SHA-256 FIPS 180-4 标准工作寄存器命名")]
 fn sha256_hex(input: &[u8]) -> String {
     #[rustfmt::skip]
     let mut h: [u32; 8] = [
@@ -56,10 +53,7 @@ fn sha256_hex(input: &[u8]) -> String {
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
             let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16]
-                .wrapping_add(s0)
-                .wrapping_add(w[i - 7])
-                .wrapping_add(s1);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
         }
         let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
         for i in 0..64 {
@@ -163,11 +157,7 @@ impl<'a> JsonParser<'a> {
             }
             Some(b'"') => self.str().map(Json::Str),
             Some(b'-' | b'0'..=b'9') => {
-                let n = self
-                    .0
-                    .iter()
-                    .take_while(|c| b"-+.eE0123456789".contains(c))
-                    .count();
+                let n = self.0.iter().take_while(|c| b"-+.eE0123456789".contains(c)).count();
                 self.0 = &self.0[n..];
                 Ok(Json::Num)
             }
@@ -185,10 +175,7 @@ impl<'a> JsonParser<'a> {
             if c == b'\\' {
                 let (&esc, after) = self.0.split_first().ok_or("eof escape")?;
                 self.0 = after;
-                let idx = b"\"\\/bfnrt"
-                    .iter()
-                    .position(|&k| k == esc)
-                    .ok_or("bad escape")?;
+                let idx = b"\"\\/bfnrt".iter().position(|&k| k == esc).ok_or("bad escape")?;
                 out.push(b"\"\\/\x08\x0c\n\r\t"[idx]);
             } else {
                 out.push(c);

@@ -17,13 +17,7 @@ const PRECISION: &str = include_str!("../src/precision.rs");
 const API: &str = include_str!("../docs/API.md");
 
 fn dependencies_section() -> &'static str {
-    MANIFEST
-        .split("[dependencies]")
-        .nth(1)
-        .unwrap()
-        .split("[dev-dependencies]")
-        .next()
-        .unwrap()
+    MANIFEST.split("[dependencies]").nth(1).unwrap().split("[dev-dependencies]").next().unwrap()
 }
 
 #[test]
@@ -84,13 +78,8 @@ fn tp_t006_serialization_boundary() {
 #[test]
 fn tp_t007_private_fields_and_valid_draft() {
     assert!(MODEL.contains("pub struct Temporal {"));
-    let temporal_block = MODEL
-        .split("pub struct Temporal {")
-        .nth(1)
-        .unwrap()
-        .split('}')
-        .next()
-        .unwrap();
+    let temporal_block =
+        MODEL.split("pub struct Temporal {").nth(1).unwrap().split('}').next().unwrap();
     assert!(!temporal_block.contains("pub "));
     let draft = TemporalDraft {
         event_time: TimeField::Known(UnixTimeNs::from_unix_nanos(1)),

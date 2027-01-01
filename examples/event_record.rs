@@ -13,10 +13,6 @@ fn main() -> Result<(), temporal::TemporalError> {
         effective_time: TimeField::NotApplicable,
     };
     let event = draft.validate(TemporalProfile::EventRecord)?;
-    assert_eq!(
-        event.received_time().as_unix_nanos(),
-        1_100,
-        "校验后的接收时刻应与输入一致"
-    );
+    assert_eq!(event.received_time().as_unix_nanos(), 1_100, "校验后的接收时刻应与输入一致");
     Ok(())
 }

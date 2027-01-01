@@ -64,27 +64,15 @@ fn tp_t042_truncate_is_symmetric_around_zero() {
 #[test]
 fn tp_t043_floor_keeps_negative_subunit() {
     assert_eq!(
-        unix_ns_to_stored(
-            -1,
-            TimePrecision::Microseconds,
-            PrecisionLossPolicy::ExplicitFloor
-        ),
+        unix_ns_to_stored(-1, TimePrecision::Microseconds, PrecisionLossPolicy::ExplicitFloor),
         Ok(-1)
     );
     assert_eq!(
-        unix_ns_to_stored(
-            -1,
-            TimePrecision::Microseconds,
-            PrecisionLossPolicy::ExplicitTruncate
-        ),
+        unix_ns_to_stored(-1, TimePrecision::Microseconds, PrecisionLossPolicy::ExplicitTruncate),
         Ok(0)
     );
     assert_eq!(
-        unix_ns_to_stored(
-            -1,
-            TimePrecision::Milliseconds,
-            PrecisionLossPolicy::ExplicitFloor
-        ),
+        unix_ns_to_stored(-1, TimePrecision::Milliseconds, PrecisionLossPolicy::ExplicitFloor),
         Ok(-1)
     );
 }
@@ -102,28 +90,17 @@ fn tp_t044_lossless_units_round_trip_under_reject() {
     ] {
         let stored = unix_ns_to_stored(value, precision, PrecisionLossPolicy::Reject).unwrap();
         assert_eq!(stored_to_unix_ns(stored, precision), Ok(value));
-        assert_eq!(
-            quantize_unix_ns(value, precision, PrecisionLossPolicy::Reject),
-            Ok(value)
-        );
+        assert_eq!(quantize_unix_ns(value, precision, PrecisionLossPolicy::Reject), Ok(value));
     }
 }
 
 #[test]
 fn tp_t045_stored_multiplication_does_not_wrap() {
-    for precision in [
-        TimePrecision::Seconds,
-        TimePrecision::Milliseconds,
-        TimePrecision::Microseconds,
-    ] {
-        assert_eq!(
-            stored_to_unix_ns(i64::MAX, precision),
-            Err(PrecisionError::Overflow)
-        );
-        assert_eq!(
-            stored_to_unix_ns(i64::MIN, precision),
-            Err(PrecisionError::Overflow)
-        );
+    for precision in
+        [TimePrecision::Seconds, TimePrecision::Milliseconds, TimePrecision::Microseconds]
+    {
+        assert_eq!(stored_to_unix_ns(i64::MAX, precision), Err(PrecisionError::Overflow));
+        assert_eq!(stored_to_unix_ns(i64::MIN, precision), Err(PrecisionError::Overflow));
         assert_eq!(
             stored_to_unix_ns(i64::MAX / precision.nanos_per_unit(), precision),
             Ok((i64::MAX / precision.nanos_per_unit()) * precision.nanos_per_unit())
@@ -134,27 +111,15 @@ fn tp_t045_stored_multiplication_does_not_wrap() {
 #[test]
 fn tp_t046_floor_restore_underflow_is_explicit() {
     assert_eq!(
-        quantize_unix_ns(
-            i64::MIN,
-            TimePrecision::Seconds,
-            PrecisionLossPolicy::ExplicitFloor
-        ),
+        quantize_unix_ns(i64::MIN, TimePrecision::Seconds, PrecisionLossPolicy::ExplicitFloor),
         Err(PrecisionError::Overflow)
     );
     assert_eq!(
-        quantize_unix_ns(
-            i64::MIN + 1,
-            TimePrecision::Seconds,
-            PrecisionLossPolicy::ExplicitFloor
-        ),
+        quantize_unix_ns(i64::MIN + 1, TimePrecision::Seconds, PrecisionLossPolicy::ExplicitFloor),
         Err(PrecisionError::Overflow)
     );
     assert_eq!(
-        quantize_unix_ns(
-            i64::MIN,
-            TimePrecision::Seconds,
-            PrecisionLossPolicy::ExplicitTruncate
-        ),
+        quantize_unix_ns(i64::MIN, TimePrecision::Seconds, PrecisionLossPolicy::ExplicitTruncate),
         Ok(-9_223_372_036_000_000_000)
     );
 }
@@ -163,18 +128,9 @@ fn tp_t046_floor_restore_underflow_is_explicit() {
 fn tp_t047_nanosecond_identity_holds_for_all_policies() {
     for value in [i64::MIN, -1, 0, 1, 1_234_567_890, i64::MAX] {
         for policy in POLICIES {
-            assert_eq!(
-                unix_ns_to_stored(value, TimePrecision::Nanoseconds, policy),
-                Ok(value)
-            );
-            assert_eq!(
-                quantize_unix_ns(value, TimePrecision::Nanoseconds, policy),
-                Ok(value)
-            );
-            assert_eq!(
-                stored_to_unix_ns(value, TimePrecision::Nanoseconds),
-                Ok(value)
-            );
+            assert_eq!(unix_ns_to_stored(value, TimePrecision::Nanoseconds, policy), Ok(value));
+            assert_eq!(quantize_unix_ns(value, TimePrecision::Nanoseconds, policy), Ok(value));
+            assert_eq!(stored_to_unix_ns(value, TimePrecision::Nanoseconds), Ok(value));
         }
     }
 }
@@ -239,15 +195,9 @@ fn tp_t050_capability_check_only_reads_declaration() {
         utc_normalized: false,
         lossless_unix_ns: true,
     };
-    let undeclared = TimeStorageCapabilities {
-        lossless_unix_ns: false,
-        ..declared
-    };
+    let undeclared = TimeStorageCapabilities { lossless_unix_ns: false, ..declared };
     assert_eq!(require_lossless_unix_ns(declared), Ok(()));
-    assert_eq!(
-        require_lossless_unix_ns(undeclared),
-        Err(PrecisionError::LosslessRequired)
-    );
+    assert_eq!(require_lossless_unix_ns(undeclared), Err(PrecisionError::LosslessRequired));
     let no_utc_proof = TimeStorageCapabilities {
         stored_precision: TimePrecision::Milliseconds,
         utc_normalized: false,

@@ -107,10 +107,7 @@ impl<'a> SystemKnowledgeCutRef<'a> {
     /// # Errors
     ///
     /// 当分区数或工作内存超限、分区重复或代次不一致、或引用字段非法时返回 [`PitError`]。
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "冻结的公开构造器签名，参数对应规范必需字段"
-    )]
+    #[expect(clippy::too_many_arguments, reason = "冻结的公开构造器签名，参数对应规范必需字段")]
     pub fn try_new(
         boundary_id: &'a str,
         boundary_epoch: &'a str,
@@ -134,9 +131,7 @@ impl<'a> SystemKnowledgeCutRef<'a> {
             return Err(PitError::LimitExceeded);
         }
         let mut names = Vec::new();
-        names
-            .try_reserve_exact(partitions.len())
-            .map_err(|_| PitError::ResourceUnavailable)?;
+        names.try_reserve_exact(partitions.len()).map_err(|_| PitError::ResourceUnavailable)?;
         for item in partitions {
             if item.log_epoch != boundary_epoch {
                 return Err(PitError::UnprovenSystemCut);

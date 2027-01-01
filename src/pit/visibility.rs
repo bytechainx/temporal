@@ -8,10 +8,7 @@ use crate::pit::selection::validate_version_limits;
 use crate::revision::{FactVersionRef, SourceReleaseRequirement};
 
 /// 可见性判定的稳定原因类别。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "封闭可见性判定原因枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "封闭可见性判定原因枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecisionReason {
     /// 来源发布晚于截止点。
@@ -52,10 +49,7 @@ impl DecisionReason {
 }
 
 /// 单版本判定；原因不含候选身份或载荷。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "三态封闭可见性判定枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "三态封闭可见性判定枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisibilityDecision {
     /// 全部规则门禁已被输入满足。
@@ -81,10 +75,7 @@ pub fn evaluate_visibility(
         limits.max_identity_bytes(),
         limits.max_evidence_per_version(),
     )?;
-    if context
-        .system_cut()
-        .is_some_and(|cut| cut.partitions().len() > limits.max_partitions())
-    {
+    if context.system_cut().is_some_and(|cut| cut.partitions().len() > limits.max_partitions()) {
         return Err(PitError::LimitExceeded);
     }
     if version.identity().authority_scope() != context.authority_scope()
@@ -106,12 +97,8 @@ pub fn evaluate_visibility(
                 }
                 let bounds = evidence.bounds();
                 if let TimeField::Known(published) = version.source_temporal().publication_time()
-                    && (bounds
-                        .earliest_possible()
-                        .is_some_and(|lower| *published < lower)
-                        || bounds
-                            .definitely_available_by()
-                            .is_some_and(|upper| *published > upper))
+                    && (bounds.earliest_possible().is_some_and(|lower| *published < lower)
+                        || bounds.definitely_available_by().is_some_and(|upper| *published > upper))
                 {
                     return Err(PitError::EvidenceMismatch);
                 }
@@ -139,16 +126,12 @@ pub fn evaluate_visibility(
     if let TimeField::Known(published) = version.source_temporal().publication_time()
         && *published > cutoff
     {
-        return Ok(VisibilityDecision::NotVisible(
-            DecisionReason::ReleaseAfterCutoff,
-        ));
+        return Ok(VisibilityDecision::NotVisible(DecisionReason::ReleaseAfterCutoff));
     }
     if let TimeField::Known(revised) = version.source_temporal().revision_time()
         && *revised > cutoff
     {
-        return Ok(VisibilityDecision::NotVisible(
-            DecisionReason::ReleaseAfterCutoff,
-        ));
+        return Ok(VisibilityDecision::NotVisible(DecisionReason::ReleaseAfterCutoff));
     }
     if matches!(release, VisibilityDecision::NotVisible(_)) {
         return Ok(release);
@@ -156,9 +139,7 @@ pub fn evaluate_visibility(
     if context.knowledge_basis() == KnowledgeBasis::SourcePublishedAsOf {
         return Ok(release);
     }
-    let boundary = context
-        .consumer_boundary()
-        .ok_or(PitError::ContextMismatch)?;
+    let boundary = context.consumer_boundary().ok_or(PitError::ContextMismatch)?;
     let cut = context.system_cut().ok_or(PitError::UnprovenSystemCut)?;
     let mut saw_in_cut = false;
     let mut saw_proven = false;
@@ -172,10 +153,7 @@ pub fn evaluate_visibility(
         // 切片的每个声明分区都与 boundary_epoch 同代次，所以分区查找只比较名称。
         if event.consumer_boundary() != boundary
             || event.log_epoch() != cut.boundary_epoch()
-            || !cut
-                .partitions()
-                .iter()
-                .any(|part| part.partition() == event.partition())
+            || !cut.partitions().iter().any(|part| part.partition() == event.partition())
         {
             saw_uncovered = true;
             continue;
@@ -204,18 +182,13 @@ pub fn evaluate_visibility(
         }) {
             return Err(PitError::EvidenceMismatch);
         }
-        if receipt
-            .received_bounds()
-            .at(cutoff, context.policy().evidence_acceptance())
+        if receipt.received_bounds().at(cutoff, context.policy().evidence_acceptance())
             != TimeDecision::ProvenByCutoff
         {
             saw_unmatched_receipt = true;
             continue;
         }
-        match event
-            .bounds()
-            .at(cutoff, context.policy().evidence_acceptance())
-        {
+        match event.bounds().at(cutoff, context.policy().evidence_acceptance()) {
             TimeDecision::ProvenByCutoff => {
                 saw_proven = true;
             }
@@ -227,42 +200,28 @@ pub fn evaluate_visibility(
         return Ok(release);
     }
     if saw_unknown {
-        return Ok(VisibilityDecision::Indeterminate(
-            DecisionReason::SystemTimeUnproven,
-        ));
+        return Ok(VisibilityDecision::Indeterminate(DecisionReason::SystemTimeUnproven));
     }
     if saw_unmatched_receipt {
-        return Ok(VisibilityDecision::Indeterminate(
-            DecisionReason::ReceiptUnproven,
-        ));
+        return Ok(VisibilityDecision::Indeterminate(DecisionReason::ReceiptUnproven));
     }
     if saw_future {
         // 已证未来的事件不能排除未覆盖事件可能提供的可见性证明。
         if saw_uncovered {
-            return Ok(VisibilityDecision::Indeterminate(
-                DecisionReason::TargetCoverageUnproven,
-            ));
+            return Ok(VisibilityDecision::Indeterminate(DecisionReason::TargetCoverageUnproven));
         }
-        return Ok(VisibilityDecision::NotVisible(
-            DecisionReason::SystemAvailableAfterCutoff,
-        ));
+        return Ok(VisibilityDecision::NotVisible(DecisionReason::SystemAvailableAfterCutoff));
     }
     if !saw_in_cut && !version.system_evidence().is_empty() {
         // 无事件入选时：只有「全部事件都在已声明分区上越过前沿」才构成确定排除；
         // 存在未覆盖事件时结论只能是 Indeterminate。
         if saw_uncovered {
-            return Ok(VisibilityDecision::Indeterminate(
-                DecisionReason::TargetCoverageUnproven,
-            ));
+            return Ok(VisibilityDecision::Indeterminate(DecisionReason::TargetCoverageUnproven));
         }
-        return Ok(VisibilityDecision::NotVisible(
-            DecisionReason::OutsideSystemCut,
-        ));
+        return Ok(VisibilityDecision::NotVisible(DecisionReason::OutsideSystemCut));
     }
     if matches!(release, VisibilityDecision::Indeterminate(_)) {
         return Ok(release);
     }
-    Ok(VisibilityDecision::Indeterminate(
-        DecisionReason::SystemTimeUnproven,
-    ))
+    Ok(VisibilityDecision::Indeterminate(DecisionReason::SystemTimeUnproven))
 }

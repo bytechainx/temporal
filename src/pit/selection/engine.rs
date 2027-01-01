@@ -61,9 +61,7 @@ fn prepare_query<'a>(
     keys.extend_from_slice(input.coverage.fact_keys());
     keys.sort_unstable_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
     let mut ordered = Vec::new();
-    ordered
-        .try_reserve_exact(input.candidates.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    ordered.try_reserve_exact(input.candidates.len()).map_err(|_| PitError::ResourceUnavailable)?;
     ordered.extend_from_slice(input.candidates);
     ordered.sort_unstable_by(|left, right| {
         let a = left.identity();
@@ -88,13 +86,9 @@ pub(super) fn select_impl<'a>(
     let PreparedQuery { keys, ordered } = prepare_query(input, context)?;
     let limits = context.policy().limits();
     let mut visible = Vec::new();
-    visible
-        .try_reserve_exact(ordered.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    visible.try_reserve_exact(ordered.len()).map_err(|_| PitError::ResourceUnavailable)?;
     let mut uncertain = Vec::new();
-    uncertain
-        .try_reserve_exact(ordered.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    uncertain.try_reserve_exact(ordered.len()).map_err(|_| PitError::ResourceUnavailable)?;
     let mut prior_key = None;
     let mut versions_for_key = 0;
     let mut prior_version = None;
@@ -150,9 +144,7 @@ pub(super) fn select_impl<'a>(
         }
     }
     let mut outcomes = Vec::new();
-    outcomes
-        .try_reserve_exact(keys.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    outcomes.try_reserve_exact(keys.len()).map_err(|_| PitError::ResourceUnavailable)?;
     let mut offset = 0;
     for key in keys {
         let begin = offset;
@@ -181,13 +173,9 @@ pub(super) fn select_impl_partial<'a>(
     // 事实键字节 → (事实键引用, 首个失败原因)；BTreeMap 序即规范序。
     let mut failed: BTreeMap<&'a [u8], (FactKeyRef<'a>, PitError)> = BTreeMap::new();
     let mut visible = Vec::new();
-    visible
-        .try_reserve_exact(ordered.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    visible.try_reserve_exact(ordered.len()).map_err(|_| PitError::ResourceUnavailable)?;
     let mut uncertain = Vec::new();
-    uncertain
-        .try_reserve_exact(ordered.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    uncertain.try_reserve_exact(ordered.len()).map_err(|_| PitError::ResourceUnavailable)?;
     let mut prior_key = None;
     let mut versions_for_key = 0;
     let mut prior_version = None;
@@ -259,9 +247,7 @@ pub(super) fn select_impl_partial<'a>(
         }
     }
     let mut outcomes = Vec::new();
-    outcomes
-        .try_reserve_exact(keys.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    outcomes.try_reserve_exact(keys.len()).map_err(|_| PitError::ResourceUnavailable)?;
     let mut offset = 0;
     for key in keys {
         let begin = offset;
