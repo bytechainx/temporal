@@ -12,24 +12,9 @@ fn 显式单位与全域纳秒() {
     assert_eq!(UnixTimeNs::UNIX_EPOCH.as_unix_nanos(), 0);
     assert_eq!(UnixTimeNs::MIN.as_unix_nanos(), i64::MIN);
     assert_eq!(UnixTimeNs::MAX.as_unix_nanos(), i64::MAX);
-    assert_eq!(
-        UnixTimeNs::try_from_unix_seconds(-2)
-            .unwrap()
-            .as_unix_nanos(),
-        -2_000_000_000
-    );
-    assert_eq!(
-        UnixTimeNs::try_from_unix_millis(-2)
-            .unwrap()
-            .as_unix_nanos(),
-        -2_000_000
-    );
-    assert_eq!(
-        UnixTimeNs::try_from_unix_micros(-2)
-            .unwrap()
-            .as_unix_nanos(),
-        -2_000
-    );
+    assert_eq!(UnixTimeNs::try_from_unix_seconds(-2).unwrap().as_unix_nanos(), -2_000_000_000);
+    assert_eq!(UnixTimeNs::try_from_unix_millis(-2).unwrap().as_unix_nanos(), -2_000_000);
+    assert_eq!(UnixTimeNs::try_from_unix_micros(-2).unwrap().as_unix_nanos(), -2_000);
     for scale in [
         UnixTimeNs::try_from_unix_seconds,
         UnixTimeNs::try_from_unix_millis,
@@ -45,26 +30,11 @@ fn 算术拒绝溢出并保留全跨度() {
     let one = Duration::from_nanos(1);
     assert_eq!(UnixTimeNs::MAX.checked_add(one), Err(TimeError::Overflow));
     assert_eq!(UnixTimeNs::MIN.checked_sub(one), Err(TimeError::Overflow));
-    assert_eq!(
-        UnixTimeNs::UNIX_EPOCH.checked_add(Duration::MAX),
-        Err(TimeError::Overflow)
-    );
-    assert_eq!(
-        UnixTimeNs::UNIX_EPOCH.checked_sub(Duration::MAX),
-        Err(TimeError::Overflow)
-    );
-    assert_eq!(
-        UnixTimeNs::MAX.duration_since(UnixTimeNs::MIN),
-        Ok(Duration::from_nanos(u64::MAX))
-    );
-    assert_eq!(
-        UnixTimeNs::MIN.duration_since(UnixTimeNs::MAX),
-        Err(TimeError::InvalidOrder)
-    );
-    assert_eq!(
-        UnixTimeNs::MIN.duration_since(UnixTimeNs::MIN),
-        Ok(Duration::ZERO)
-    );
+    assert_eq!(UnixTimeNs::UNIX_EPOCH.checked_add(Duration::MAX), Err(TimeError::Overflow));
+    assert_eq!(UnixTimeNs::UNIX_EPOCH.checked_sub(Duration::MAX), Err(TimeError::Overflow));
+    assert_eq!(UnixTimeNs::MAX.duration_since(UnixTimeNs::MIN), Ok(Duration::from_nanos(u64::MAX)));
+    assert_eq!(UnixTimeNs::MIN.duration_since(UnixTimeNs::MAX), Err(TimeError::InvalidOrder));
+    assert_eq!(UnixTimeNs::MIN.duration_since(UnixTimeNs::MIN), Ok(Duration::ZERO));
     let start = UnixTimeNs::from_unix_nanos(-10);
     assert_eq!(start.checked_add(one).unwrap().checked_sub(one), Ok(start));
 }
@@ -75,23 +45,14 @@ fn 负子秒使用欧几里得表示() {
         let value = UnixTimeNs::from_unix_nanos(raw);
         let (seconds, nanos) = value.to_seconds_nanos();
         assert!(nanos < 1_000_000_000);
-        assert_eq!(
-            UnixTimeNs::try_from_seconds_nanos(seconds, nanos),
-            Ok(value)
-        );
+        assert_eq!(UnixTimeNs::try_from_seconds_nanos(seconds, nanos), Ok(value));
     }
-    assert_eq!(
-        UnixTimeNs::from_unix_nanos(-1).to_seconds_nanos(),
-        (-1, 999_999_999)
-    );
+    assert_eq!(UnixTimeNs::from_unix_nanos(-1).to_seconds_nanos(), (-1, 999_999_999));
     assert_eq!(
         UnixTimeNs::try_from_seconds_nanos(0, 1_000_000_000),
         Err(TimeError::InvalidSubsecond)
     );
-    assert_eq!(
-        UnixTimeNs::try_from_seconds_nanos(i64::MAX, 0),
-        Err(TimeError::Overflow)
-    );
+    assert_eq!(UnixTimeNs::try_from_seconds_nanos(i64::MAX, 0), Err(TimeError::Overflow));
 }
 
 #[test]
@@ -106,10 +67,7 @@ fn 系统时间转换严格无损() {
             )),
         }
     }
-    assert_eq!(
-        UnixTimeNs::try_from_system_time(UNIX_EPOCH),
-        Ok(UnixTimeNs::UNIX_EPOCH)
-    );
+    assert_eq!(UnixTimeNs::try_from_system_time(UNIX_EPOCH), Ok(UnixTimeNs::UNIX_EPOCH));
     if let Some(before_epoch) = UNIX_EPOCH.checked_sub(Duration::from_secs(1))
         && matches!(UNIX_EPOCH.duration_since(before_epoch), Ok(duration) if duration == Duration::from_secs(1))
     {
@@ -133,14 +91,8 @@ fn 时间错误码固定() {
     assert_eq!(TimeError::InvalidOrder.code(), "TIME_INVALID_ORDER");
     assert_eq!(TimeError::InvalidSubsecond.code(), "TIME_INVALID_SUBSECOND");
     assert_eq!(TimeError::SystemTimeOutOfRange.code(), "TIME_SYSTEM_RANGE");
-    assert_eq!(
-        TimeError::SystemTimePrecisionLoss.code(),
-        "TIME_SYSTEM_PRECISION_LOSS"
-    );
-    assert_eq!(
-        TimeError::SourceUnavailable.code(),
-        "TIME_SOURCE_UNAVAILABLE"
-    );
+    assert_eq!(TimeError::SystemTimePrecisionLoss.code(), "TIME_SYSTEM_PRECISION_LOSS");
+    assert_eq!(TimeError::SourceUnavailable.code(), "TIME_SOURCE_UNAVAILABLE");
 }
 
 #[test]
@@ -160,23 +112,14 @@ fn 时间模型与查询错误码固定() {
         (PitError::ContextMismatch, "PIT_CONTEXT_MISMATCH"),
         (PitError::EvidenceMismatch, "PIT_EVIDENCE_MISMATCH"),
         (PitError::ConflictingRevision, "PIT_REVISION_CONFLICT"),
-        (
-            PitError::AmbiguousRevisionOrder,
-            "PIT_REVISION_ORDER_AMBIGUOUS",
-        ),
-        (
-            PitError::IncomparableOrderScope,
-            "PIT_ORDER_SCOPE_INCOMPARABLE",
-        ),
+        (PitError::AmbiguousRevisionOrder, "PIT_REVISION_ORDER_AMBIGUOUS"),
+        (PitError::IncomparableOrderScope, "PIT_ORDER_SCOPE_INCOMPARABLE"),
         (PitError::InvalidRevisionChain, "PIT_REVISION_CHAIN_INVALID"),
         (PitError::IndeterminateSelection, "PIT_INDETERMINATE"),
         (PitError::UnprovenSystemCut, "PIT_SYSTEM_CUT_UNPROVEN"),
         (PitError::IncompleteCandidateSet, "PIT_INCOMPLETE"),
         (PitError::SnapshotUnavailable, "PIT_SNAPSHOT_UNAVAILABLE"),
-        (
-            PitError::ConflictingEffectiveState,
-            "PIT_EFFECTIVE_STATE_CONFLICT",
-        ),
+        (PitError::ConflictingEffectiveState, "PIT_EFFECTIVE_STATE_CONFLICT"),
         (PitError::LimitExceeded, "PIT_LIMIT"),
         (PitError::ResourceUnavailable, "PIT_RESOURCE_UNAVAILABLE"),
     ] {

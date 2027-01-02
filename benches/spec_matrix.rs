@@ -66,11 +66,7 @@ struct Fixture {
 }
 
 fn build(revisions: usize, variant: Variant) -> Result<Fixture, Box<dyn Error>> {
-    let capacity = if variant == Variant::Duplicates {
-        revisions + 1
-    } else {
-        revisions
-    };
+    let capacity = if variant == Variant::Duplicates { revisions + 1 } else { revisions };
     // 基准进程短生命周期；泄漏 limits 以获得 'static 借用，避免自引用夹具。
     let limits: &'static ResourceLimits = Box::leak(Box::new(ResourceLimits::try_new(
         128,
@@ -191,11 +187,7 @@ fn build(revisions: usize, variant: Variant) -> Result<Fixture, Box<dyn Error>> 
     if variant == Variant::Duplicates {
         candidates.push(candidates[0]);
     }
-    Ok(Fixture {
-        candidates,
-        coverage,
-        context,
-    })
+    Ok(Fixture { candidates, coverage, context })
 }
 
 fn peak_rss_kib() -> u64 {
@@ -220,10 +212,7 @@ fn stats(mut values: Vec<u128>) -> (u128, u128) {
 
 fn emit(cell: &str, n: usize, values: Vec<u128>, allocs_per_op: u128, peak: u64) {
     let (median, p95) = stats(values);
-    #[expect(
-        clippy::print_stdout,
-        reason = "基准测试需要向标准输出打印 JSON 采样结果"
-    )]
+    #[expect(clippy::print_stdout, reason = "基准测试需要向标准输出打印 JSON 采样结果")]
     {
         println!(
             "{{\"cell\":\"{cell}\",\"n\":{n},\"median_ns\":{median},\"p95_ns\":{p95},\"allocs_per_op\":{allocs_per_op},\"peak_rss_kib\":{peak}}}"
@@ -268,11 +257,8 @@ fn select_cell(revisions: usize, variant: Variant, samples: usize) -> Result<(),
         ALLOCS.store(0, Ordering::Relaxed);
         COUNTING.store(true, Ordering::Relaxed);
         let started = Instant::now();
-        let outcome = select_fact_as_of(
-            black_box(&fixture.candidates),
-            fixture.coverage,
-            fixture.context,
-        );
+        let outcome =
+            select_fact_as_of(black_box(&fixture.candidates), fixture.coverage, fixture.context);
         let elapsed = started.elapsed().as_nanos();
         COUNTING.store(false, Ordering::Relaxed);
         allocs_total += ALLOCS.load(Ordering::Relaxed);
@@ -367,11 +353,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     measure(
         "six_role_validate",
         || {
-            let _ = black_box(
-                draft
-                    .clone()
-                    .validate(black_box(TemporalProfile::PublishedObservation)),
-            );
+            let _ =
+                black_box(draft.clone().validate(black_box(TemporalProfile::PublishedObservation)));
         },
         100_000,
         30,
@@ -380,10 +363,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     measure(
         "single_visibility",
         || {
-            let _ = black_box(evaluate_visibility(
-                black_box(single.candidates[0]),
-                single.context,
-            ));
+            let _ = black_box(evaluate_visibility(black_box(single.candidates[0]), single.context));
         },
         100_000,
         30,

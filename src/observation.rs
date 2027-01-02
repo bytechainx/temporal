@@ -112,10 +112,7 @@ impl AbsoluteTimeRange {
         if start >= end_exclusive {
             return Err(TemporalError::InvalidInterval);
         }
-        Ok(Self {
-            start,
-            end_exclusive,
-        })
+        Ok(Self { start, end_exclusive })
     }
 
     /// 包含的起点。
@@ -135,10 +132,7 @@ impl AbsoluteTimeRange {
 
     /// 返回范围长度；完整 `i64` 坐标跨度也可表示。
     pub fn duration(self) -> Duration {
-        let nanos = self
-            .end_exclusive
-            .as_unix_nanos()
-            .abs_diff(self.start.as_unix_nanos());
+        let nanos = self.end_exclusive.as_unix_nanos().abs_diff(self.start.as_unix_nanos());
         Duration::from_nanos(nanos)
     }
 
@@ -146,10 +140,7 @@ impl AbsoluteTimeRange {
     pub fn intersection(self, other: Self) -> Option<Self> {
         let start = self.start.max(other.start);
         let end_exclusive = self.end_exclusive.min(other.end_exclusive);
-        (start < end_exclusive).then_some(Self {
-            start,
-            end_exclusive,
-        })
+        (start < end_exclusive).then_some(Self { start, end_exclusive })
     }
 }
 
@@ -211,12 +202,7 @@ impl ObservationPeriod {
         if expected_end != Some(end_exclusive) {
             return Err(TemporalError::InvalidPeriod);
         }
-        Ok(Self {
-            start,
-            end_exclusive,
-            granularity,
-            calendar_ref,
-        })
+        Ok(Self { start, end_exclusive, granularity, calendar_ref })
     }
 
     /// 包含的民用日期起点。
@@ -259,20 +245,14 @@ fn next_day(date: CivilDate) -> Option<CivilDate> {
 }
 
 fn next_month(date: CivilDate) -> Option<CivilDate> {
-    let (year, month) = if date.month == 12 {
-        (date.year + 1, 1)
-    } else {
-        (date.year, date.month + 1)
-    };
+    let (year, month) =
+        if date.month == 12 { (date.year + 1, 1) } else { (date.year, date.month + 1) };
     CivilDate::try_new(year, month, 1).ok()
 }
 
 fn next_quarter(date: CivilDate) -> Option<CivilDate> {
-    let (year, month) = if date.month == 10 {
-        (date.year + 1, 1)
-    } else {
-        (date.year, date.month + 3)
-    };
+    let (year, month) =
+        if date.month == 10 { (date.year + 1, 1) } else { (date.year, date.month + 3) };
     CivilDate::try_new(year, month, 1).ok()
 }
 
@@ -308,10 +288,7 @@ impl EffectiveInterval {
         if end_exclusive.is_some_and(|end| end <= start) {
             return Err(TemporalError::InvalidInterval);
         }
-        Ok(Self {
-            start,
-            end_exclusive,
-        })
+        Ok(Self { start, end_exclusive })
     }
 
     /// 包含的生效起点。

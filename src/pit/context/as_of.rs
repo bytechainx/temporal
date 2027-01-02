@@ -69,10 +69,8 @@ impl<'a> AsOfContext<'a> {
                 }
             }
             KnowledgeBasis::SystemAsKnown => {
-                let boundary = label(
-                    parts.consumer_boundary.ok_or(PitError::ContextMismatch)?,
-                    max,
-                )?;
+                let boundary =
+                    label(parts.consumer_boundary.ok_or(PitError::ContextMismatch)?, max)?;
                 if matches!(
                     parts.policy.profile(),
                     TemporalProfile::PublishedObservation

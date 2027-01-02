@@ -42,15 +42,9 @@ fn tp_t035_event_record_requires_known_event_and_receipt() {
 fn tp_t036_published_observation_allows_unknown_publication() {
     let mut observation = draft();
     observation.observation_time = TimeField::Known(ObservationTime::At(time(0)));
-    let validated = observation
-        .clone()
-        .validate(TemporalProfile::PublishedObservation)
-        .unwrap();
+    let validated = observation.clone().validate(TemporalProfile::PublishedObservation).unwrap();
     assert_eq!(validated.publication_time(), &TimeField::Unknown);
-    assert_eq!(
-        validated.source_roles().observation_time(),
-        validated.observation_time()
-    );
+    assert_eq!(validated.source_roles().observation_time(), validated.observation_time());
     observation.publication_time = TimeField::NotApplicable;
     assert!(matches!(
         observation.validate(TemporalProfile::PublishedObservation),
@@ -63,9 +57,7 @@ fn tp_t037_future_effective_time_does_not_fail_structure() {
     let mut announcement = draft();
     announcement.publication_time = TimeField::Known(time(5));
     announcement.effective_time = TimeField::Known(time(100));
-    let validated = announcement
-        .validate(TemporalProfile::Announcement)
-        .unwrap();
+    let validated = announcement.validate(TemporalProfile::Announcement).unwrap();
     assert_eq!(validated.effective_time(), &TimeField::Known(time(100)));
     assert!(matches!(
         validated.publication_time(),
@@ -96,9 +88,7 @@ fn tp_t039_three_states_never_collapse_into_epoch() {
     sampled.event_time = TimeField::NotApplicable;
     sampled.publication_time = TimeField::Unknown;
     sampled.revision_time = TimeField::Known(time(0));
-    let validated = sampled
-        .validate(TemporalProfile::SampledObservation)
-        .unwrap();
+    let validated = sampled.validate(TemporalProfile::SampledObservation).unwrap();
     assert_eq!(validated.event_time(), &TimeField::NotApplicable);
     assert_eq!(validated.publication_time(), &TimeField::Unknown);
     assert_eq!(validated.revision_time(), &TimeField::Known(time(0)));
@@ -113,9 +103,5 @@ fn tp_t040_profiles_do_not_impose_universal_timestamp_order() {
     assert!(event.validate(TemporalProfile::EventRecord).is_ok());
     let mut forecast = draft();
     forecast.observation_time = TimeField::Known(ObservationTime::At(time(1000)));
-    assert!(
-        forecast
-            .validate(TemporalProfile::PublishedObservation)
-            .is_ok()
-    );
+    assert!(forecast.validate(TemporalProfile::PublishedObservation).is_ok());
 }

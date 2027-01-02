@@ -68,10 +68,7 @@ fn 完整身份与载荷操作受到校验() -> Result<(), Box<dyn std::error::E
     ));
     assert!(
         FactVersionRef::try_new(
-            FactVersionParts {
-                source_release: SourceReleaseRequirement::Required,
-                ..parts
-            },
+            FactVersionParts { source_release: SourceReleaseRequirement::Required, ..parts },
             &limits
         )
         .is_ok()
@@ -92,23 +89,14 @@ fn 完整身份与载荷操作受到校验() -> Result<(), Box<dyn std::error::E
     );
     assert_eq!(
         FactVersionRef::try_new(
-            FactVersionParts {
-                operation: RevisionOperation::Withdraw,
-                ..parts
-            },
+            FactVersionParts { operation: RevisionOperation::Withdraw, ..parts },
             &limits
         )
         .err()
         .ok_or(PitError::ContextMismatch)?,
         PitError::ContextMismatch
     );
-    assert_eq!(
-        FactKeyRef::try_new(b"", &limits),
-        Err(PitError::ContextMismatch)
-    );
-    assert_eq!(
-        FactKeyRef::try_new(&[b'x'; 65], &limits),
-        Err(PitError::LimitExceeded)
-    );
+    assert_eq!(FactKeyRef::try_new(b"", &limits), Err(PitError::ContextMismatch));
+    assert_eq!(FactKeyRef::try_new(&[b'x'; 65], &limits), Err(PitError::LimitExceeded));
     Ok(())
 }

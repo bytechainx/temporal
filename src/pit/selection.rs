@@ -28,10 +28,7 @@ pub struct SelectedEvidenceRef<'a> {
 }
 
 /// 单事实严格查询的结果。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "三态封闭选版结果枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "三态封闭选版结果枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy)]
 pub enum FactOutcome<'a> {
     /// 当前可见且未撤回的完整版本。
@@ -106,18 +103,8 @@ pub fn select_fact_as_of<'a>(
     {
         return Err(PitError::ContextMismatch);
     }
-    let result = engine::select_impl(
-        QueryInputRef {
-            candidates,
-            coverage,
-        },
-        &context,
-    )?;
-    result
-        .outcomes
-        .into_iter()
-        .next()
-        .ok_or(PitError::IncompleteCandidateSet)
+    let result = engine::select_impl(QueryInputRef { candidates, coverage }, &context)?;
+    result.outcomes.into_iter().next().ok_or(PitError::IncompleteCandidateSet)
 }
 
 /// 单一权威作用域内所有声明事实的严格 PIT 选版。

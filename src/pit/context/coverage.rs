@@ -10,10 +10,7 @@ use super::label;
 use super::policy::{KnowledgeBasis, ResourceLimits};
 
 /// 输入候选是否已由外部适配器声明完整枚举。
-#[expect(
-    clippy::exhaustive_enums,
-    reason = "二态封闭候选覆盖状态枚举，调用方需穷尽匹配"
-)]
+#[expect(clippy::exhaustive_enums, reason = "二态封闭候选覆盖状态枚举，调用方需穷尽匹配")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverageState {
     /// 适配器声明的完整覆盖。
@@ -42,10 +39,7 @@ impl<'a> CandidateCoverageRef<'a> {
     /// # Errors
     ///
     /// 当事实键数量或工作内存超限、事实键重复或引用字段非法时返回 [`PitError`]。
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "冻结的公开构造器签名，参数对应规范必需字段"
-    )]
+    #[expect(clippy::too_many_arguments, reason = "冻结的公开构造器签名，参数对应规范必需字段")]
     pub fn try_new(
         authority_scope: &'a str,
         fact_keys: &'a [FactKeyRef<'a>],
@@ -69,9 +63,7 @@ impl<'a> CandidateCoverageRef<'a> {
             return Err(PitError::LimitExceeded);
         }
         let mut sorted = Vec::new();
-        sorted
-            .try_reserve_exact(fact_keys.len())
-            .map_err(|_| PitError::ResourceUnavailable)?;
+        sorted.try_reserve_exact(fact_keys.len()).map_err(|_| PitError::ResourceUnavailable)?;
         sorted.extend(fact_keys.iter().map(|key| key.as_bytes()));
         sorted.sort_unstable();
         if sorted.windows(2).any(|pair| pair[0] == pair[1]) {

@@ -38,10 +38,7 @@ struct ManualMonotonicClock {
 
 impl ManualMonotonicClock {
     fn new() -> Self {
-        Self {
-            anchor: Instant::now(),
-            elapsed: Mutex::new(Duration::ZERO),
-        }
+        Self { anchor: Instant::now(), elapsed: Mutex::new(Duration::ZERO) }
     }
 
     fn advance(&self, duration: Duration) -> Result<(), TimeError> {
@@ -55,9 +52,7 @@ impl ManualMonotonicClock {
 
 impl MonotonicClock for ManualMonotonicClock {
     fn now(&self) -> Instant {
-        self.anchor
-            .checked_add(*self.elapsed.lock().unwrap())
-            .unwrap()
+        self.anchor.checked_add(*self.elapsed.lock().unwrap()).unwrap()
     }
 }
 

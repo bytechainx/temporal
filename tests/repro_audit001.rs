@@ -58,11 +58,8 @@ fn version(key: &'static [u8], revision: &'static [u8]) -> FactVersionRef<'stati
         revision_time: TimeField::Unknown,
         effective_time: TimeField::Unknown,
     };
-    let temporal = Box::leak(Box::new(
-        draft
-            .validate(TemporalProfile::PublishedObservation)
-            .unwrap(),
-    ));
+    let temporal =
+        Box::leak(Box::new(draft.validate(TemporalProfile::PublishedObservation).unwrap()));
     let bounds = TimeBounds::try_new(
         Some(time(10)),
         Some(time(10)),
@@ -71,15 +68,9 @@ fn version(key: &'static [u8], revision: &'static [u8]) -> FactVersionRef<'stati
         &limits,
     )
     .unwrap();
-    let proof = EvidenceProofRef::try_new(
-        "proof1",
-        "schema1",
-        "extractor1",
-        "raw1",
-        "accepted1",
-        &limits,
-    )
-    .unwrap();
+    let proof =
+        EvidenceProofRef::try_new("proof1", "schema1", "extractor1", "raw1", "accepted1", &limits)
+            .unwrap();
     let evidence =
         SourceVisibilityEvidenceRef::try_new(identity, "source1", bounds, proof, &limits).unwrap();
     FactVersionRef::try_new(
@@ -340,14 +331,8 @@ fn system_event(
 }
 
 fn exact_bounds(at: i64) -> TimeBounds<'static> {
-    TimeBounds::try_new(
-        Some(time(at)),
-        Some(time(at)),
-        TimeQuality::Exact,
-        "quality1",
-        &limits(),
-    )
-    .unwrap()
+    TimeBounds::try_new(Some(time(at)), Some(time(at)), TimeQuality::Exact, "quality1", &limits())
+        .unwrap()
 }
 
 /// 把自定义 receipt 与事件集合装到版本上。

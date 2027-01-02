@@ -51,15 +51,10 @@ pub fn inspect_candidates<'a>(
         return Err(PitError::LimitExceeded);
     }
     let mut entries = Vec::new();
-    entries
-        .try_reserve(input.candidates.len())
-        .map_err(|_| PitError::ResourceUnavailable)?;
+    entries.try_reserve(input.candidates.len()).map_err(|_| PitError::ResourceUnavailable)?;
     for &version in input.candidates {
         if version.identity().authority_scope() != context.authority_scope()
-            || !input
-                .coverage
-                .fact_keys()
-                .contains(&version.identity().fact_key())
+            || !input.coverage.fact_keys().contains(&version.identity().fact_key())
         {
             return Err(PitError::ContextMismatch);
         }
@@ -74,10 +69,7 @@ pub fn inspect_candidates<'a>(
             .as_bytes()
             .cmp(b.version.fact_key().as_bytes())
             .then_with(|| {
-                a.version
-                    .revision_id()
-                    .as_bytes()
-                    .cmp(b.version.revision_id().as_bytes())
+                a.version.revision_id().as_bytes().cmp(b.version.revision_id().as_bytes())
             })
             .then_with(|| decision_key(a.visibility).cmp(&decision_key(b.visibility)))
     });

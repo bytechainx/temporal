@@ -29,12 +29,7 @@ impl<'a> SourceVisibilityEvidenceRef<'a> {
         proof: EvidenceProofRef<'a>,
         limits: &ResourceLimits,
     ) -> Result<Self, PitError> {
-        Ok(Self {
-            version,
-            source_scope: label(source_scope, limits)?,
-            bounds,
-            proof,
-        })
+        Ok(Self { version, source_scope: label(source_scope, limits)?, bounds, proof })
     }
     /// 当前规范化版本身份。
     pub const fn version(self) -> FactVersionIdRef<'a> {
@@ -137,10 +132,7 @@ impl<'a> SystemVisibilityEvidenceRef<'a> {
     /// # Errors
     ///
     /// 当任意标识字段为空或超出 `limits` 字节上限时返回 [`PitError`]。
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "冻结的公开构造器签名，参数对应规范必需字段"
-    )]
+    #[expect(clippy::too_many_arguments, reason = "冻结的公开构造器签名，参数对应规范必需字段")]
     pub fn try_new(
         version: FactVersionIdRef<'a>,
         consumer_boundary: &'a str,
